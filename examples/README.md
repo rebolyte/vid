@@ -1,8 +1,8 @@
 # VID example apps
 
-Twelve small native apps built with [VID forms](../vid-components/forms.zig). Each view runs once. After that, signals update only the widgets that read them.
+Thirteen small native apps built with [VID forms](../vid-components/forms.zig). Each view runs once. After that, signals update only the widgets that read them.
 
-![The twelve example windows](gallery.png)
+![The thirteen example windows](gallery.png)
 
 | App | What it does | Integration | Build name |
 | --- | --- | --- | --- |
@@ -18,13 +18,14 @@ Twelve small native apps built with [VID forms](../vid-components/forms.zig). Ea
 | [Compression lab](compression/README.md) | Compare the size of some text before and after zlib compression. | zlib | `compression` |
 | [HTTP preview](http/README.md) | Fetch a URL without freezing the window. | libcurl | `http` |
 | [Stopwatch](stopwatch/README.md) | Time something to a tenth of a second. | None | `stopwatch` |
+| [Coffee shop database](database/README.md) | Browse three tables in tabs, built from nested components. | SQLite | `database` |
 
 ## Build and run
 
 You need Apple Silicon macOS, Xcode Command Line Tools, Python 3 for the HTTP test, and SDL2 with its static library and `sdl2-config` (`brew install sdl2`). Run from the project root:
 
 ```sh
-./examples/build.sh          # build and test all 12
+./examples/build.sh          # build and test all 13
 ./examples/build.sh colors   # or just one
 .build/examples/colors/app
 ```
@@ -55,17 +56,89 @@ fn clear() void {
 
 Add a `probe.zig` with a `pub fn run() !void` test beside it and run `./examples/build.sh <name>`. If you add `native.c`, the build compiles it automatically. Add linker flags for other libraries to the `case` in [build.sh](build.sh).
 
-| Component | Use |
+| Element | Use |
 | --- | --- |
-| `field`, `slider` | Edit a signal. Changes made in code appear in the control. |
-| `derived`, `result`, `panel`, `swatch` | Show a computed value, a text signal, longer text or a color. |
-| `buttons` | Map captions to functions. Returned errors appear in the status line. |
+| `text`, `hint`, `heading` | Show a string, a text state or a function's result. |
+| `field`, `input`, `slider` | Edit a signal. Changes made in code appear in the control. `input` has no caption. |
+| `derived`, `panel`, `swatch` | A captioned value, a larger text area or a color. |
+| `button`, `quiet`, `buttons` | Run a function. Returned errors appear in the status line. `buttons` makes an equal row. |
 | `entry` | Draft field with a submit button. Clears after success. |
-| `choices` | Switch an enum signal, with a separate action button. |
+| `choices`, `tabs` | Switch an enum signal, with a trailing action or with a component per value. |
 | `collection`, `open`, `saveStatus` | A reactive list, loaded from and saved to the app's data directory. |
 | `Paged`, `checklist`, `pager` | One page of matching items, with rows and Previous and Next buttons. |
 | `react` | Run a function again when a signal it reads changes. |
-| `init`, `deinit`, `tick`, `running` | Optional app functions for setup, cleanup and timed work. |
+| `init`, `deinit`, `tick`, `running`, `size` | Optional app declarations for setup, cleanup, timed work and window size. |
+
+### Rows, columns and grids
+
+Elements stack in a column unless you open something else. Containers nest, and `defer ui.end()` closes each one.
+
+```zig
+ui.row(.{ .gap = 8 });
+defer ui.end();
+ui.width(80); // Applies to the next element only.
+ui.text("Search");
+ui.input(&query); // Fills the rest of the row.
+ui.button("Go", search);
+```
+
+| Red VID | Here |
+| --- | --- |
+| `across`, `below` | `ui.row(.{})`, `ui.column(.{})` |
+| `panel 3 [...]` | `ui.grid(3, .{})`: equal columns, filled left to right |
+| `group-box "Title" [...]` | `ui.group("Title", .{})` |
+| `tab-panel ["One" [...] "Two" [...]]` | `ui.tabs(&tab, .{ .One = ..., .Two = ... })` |
+| `field 200` | `ui.width(200)` before the element |
+
+In a row, inputs and containers share the spare width while text and buttons fit their content. In a column, everything but buttons fills the width. Use `ui.grow(n)` before an element to give it a share of the spare space, and `ui.spacer()` to push later elements to the far end.
+
+Options are `gap`, `pad`, `width`, `height`, `grow`, `wrap`, `scroll`, `background`, `place` (across the flow: `.stretch`, `.start`, `.center`, `.end`) and `pack` (along it: `.start`, `.center`, `.end`, `.between`). Windows can be resized, and a window that is too short scrolls.
+
+### Components
+
+A component is a struct with a `view` method. Fields without defaults are its props, and signals are its state.
+
+```zig
+const ui = @import("forms.zig");
+pub const title = "Counters";
+
+pub fn view() void {
+    ui.add(Counter{ .name = "Apples" });
+    ui.add(Counter{ .name = "Pears", .count = ui.signal(i32, 5) });
+}
+
+const Counter = struct {
+    name: []const u8,
+    count: ui.Signal(i32) = ui.signal(i32, 0),
+
+    pub fn view(self: *Counter) void {
+        ui.row(.{});
+        defer ui.end();
+        ui.grow(1);
+        ui.text(ui.bind(self, label));
+        ui.button("Add one", ui.bind(self, increment));
+    }
+    fn label(self: *Counter) ui.Text {
+        return ui.fmt("{s}: {d}", .{ self.name, self.count.get() });
+    }
+    fn increment(self: *Counter) void {
+        self.count.set(self.count.peek() + 1);
+    }
+};
+```
+
+- **Instances:** `ui.add` keeps a copy, so each instance has its own state. Pass a pointer instead to share state you keep.
+- **Methods:** `ui.bind(self, method)` works anywhere a plain function does.
+- **Updates:** `view` runs once. Functions you pass to elements run again when a signal they read changes, so read changing values there.
+- **Changing structure:** `ui.dynamic(ui.bind(self, rows))` removes and rebuilds everything `rows` declares when a signal it reads changes. State inside it starts over, so keep anything that should last in the parent.
+- **Talking to a parent:** pass a signal or the parent's pointer as a prop. Children must not outlive what they point to.
+- **Wrapping content:** write a function that opens a container, and have the caller add content and call `ui.end()`, as `ui.group` does.
+- **Cleanup:** an optional `deinit` method runs when the component is removed.
+- **Errors:** `view` can return an error. Its name appears where the component would be.
+
+Inside `tabs`, each component is created when its tab is first opened, then kept.
+
+The [database viewer](database/README.md) puts these together.
 
 ### Collections
 
@@ -85,6 +158,6 @@ Change items with `append`, `set`, `toggle`, `remove` and `removeWhere`. Read th
 
 Every change recounts the whole list and rewrites the whole file, so this suits lists up to about the default limit of 10,000 items. Strings returned by a read are valid until the next change. See the [todo app](todo/app.zig) for a complete example.
 
-The form layout is a single fixed-width column with fixed component limits. Text input is one line of printable ASCII, up to 255 characters.
+Text input is one line of printable ASCII, up to 255 characters.
 
-To save test screenshots, set `VID_SNAPSHOT_START` and `VID_SNAPSHOT_END` to BMP paths when running an app with `--test`.
+To save test screenshots, set `VID_SNAPSHOT_START`, `VID_SNAPSHOT_END` and `VID_SNAPSHOT_WIDE` to BMP paths when running an app with `--test`.

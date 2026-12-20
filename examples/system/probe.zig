@@ -1,5 +1,6 @@
 const std = @import("std");
+const app = @import("app.zig");
 pub fn run() !void {
-    @import("forms.zig").click(0);
-    if (!std.mem.containsAtLeast(u8, @import("vid.zig").valueAt(1), 1, "Darwin")) return error.HostInfo;
+    try @import("forms.zig").press("Refresh");
+    if (!std.mem.containsAtLeast(u8, app.report.peek().slice(), 1, "Darwin")) return error.HostInfo;
 }

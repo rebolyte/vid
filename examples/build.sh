@@ -5,19 +5,20 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd .build
-apps=(todo temperature bill words colors clipboard notes system contacts compression http stopwatch)
+apps=(todo temperature bill words colors clipboard notes system contacts compression http stopwatch database)
 if (( $# )); then apps=("$@"); fi
 for name in "${apps[@]}"; do
     [[ $name =~ ^[a-z]+$ && -f ../examples/$name/app.zig ]] || { echo "Unknown example $name"; exit 1; }
     out=examples/$name
     mkdir -p "$out"
-    cp ../vid-components/{vid,forms,collection,main}.zig ../reactive/signals.zig ../examples/"$name"/*.zig "$out/"
+    cp ../vid-components/{vid,layout,forms,collection,main}.zig ../reactive/signals.zig ../examples/"$name"/*.zig "$out/"
+    if compgen -G "../examples/$name/*.sql" > /dev/null; then cp ../examples/"$name"/*.sql "$out/"; fi
     link=(-lc)
     case "$name" in
         todo) zig/zig test "$out/collection.zig" -target aarch64-macos.14.0 -lc -fno-lld ;;
         http) link+=(-lcurl) ;;
         compression) link+=(-lz) ;;
-        contacts) link+=(-lsqlite3) ;;
+        contacts|database) link+=(-lsqlite3) ;;
     esac
     if [[ -f ../examples/$name/native.c ]]; then
         clang -O2 -c "../examples/$name/native.c" -o "$out/native.o"

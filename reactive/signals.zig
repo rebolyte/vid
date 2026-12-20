@@ -6,6 +6,7 @@ var current: ?*Tracker = null;
 var depth: usize = 0;
 var flushing = false;
 var head: ?*Effect = null;
+var upcoming: ?*Effect = null; // Survives effects disposed while flushing.
 var revision: usize = 0;
 
 const Source = struct {
@@ -161,25 +162,48 @@ pub fn computed(comptime T: type, callback: *const fn () T) Computed(T) {
     return .{ .callback = callback };
 }
 
+// Read signals without subscribing the running observer to them.
+pub fn untrack() ?*Tracker {
+    defer current = null;
+    return current;
+}
+pub fn retrack(previous: ?*Tracker) void {
+    current = previous;
+}
+
+// Set `callback`, or `method` to recover the owner with @fieldParentPtr.
 pub const Effect = struct {
     tracker: Tracker = .{},
-    callback: *const fn () void,
+    callback: ?*const fn () void = null,
+    method: ?*const fn (*Effect) void = null,
     next: ?*Effect = null,
     active: bool = false,
     pub fn start(self: *Effect) void {
         if (self.active) return;
         self.active = true;
-        self.next = head;
-        head = self;
+        // Oldest first, so an owner reruns (and may dispose its children) before they do.
+        var link = &head;
+        while (link.*) |node| link = &node.next;
+        self.next = null;
+        link.* = self;
         beginBatch();
         defer endBatch();
-        self.tracker.evaluate(void, self.callback);
+        self.run();
+    }
+    fn run(self: *Effect) void {
+        if (self.callback) |callback| return self.tracker.evaluate(void, callback);
+        const previous = current;
+        current = &self.tracker;
+        defer current = previous;
+        self.tracker.len = 0;
+        self.method.?(self);
     }
     pub fn dispose(self: *Effect) void {
         var link = &head;
         while (link.*) |node| {
             if (node == self) {
                 link.* = node.next;
+                if (upcoming == self) upcoming = self.next;
                 self.active = false;
                 return;
             }
@@ -204,10 +228,10 @@ fn flush() void {
     var cycles: usize = 0;
     while (cycles < 100) {
         const before = revision;
-        var cursor = head;
-        while (cursor) |effect| {
-            cursor = effect.next;
-            if (effect.active and effect.tracker.stale()) effect.tracker.evaluate(void, effect.callback);
+        upcoming = head;
+        while (upcoming) |effect| {
+            upcoming = effect.next;
+            if (effect.tracker.stale()) effect.run();
         }
         while (pending) |sub| {
             pending = sub.next_pending;
@@ -284,4 +308,33 @@ test "direct bindings coalesce, detach while queued and change sources" {
     b.set(1);
     try std.testing.expectEqual(2, sink.hits);
     sink.sub.dispose();
+}
+
+test "an owner reruns first and can free its children" {
+    const Demo = struct {
+        var show = signal(bool, true);
+        var child: ?*Effect = null;
+        var bad: usize = 0;
+        fn owner() void {
+            if (child) |effect| {
+                effect.dispose();
+                std.testing.allocator.destroy(effect);
+                child = null;
+            }
+            if (!show.get()) return;
+            child = std.testing.allocator.create(Effect) catch unreachable;
+            child.?.* = .{ .callback = inner };
+            child.?.start();
+        }
+        fn inner() void {
+            if (!show.get()) bad += 1;
+        }
+    };
+    var owner = Effect{ .callback = Demo.owner };
+    owner.start();
+    Demo.show.set(false);
+    Demo.show.set(true);
+    Demo.show.set(false);
+    owner.dispose();
+    try std.testing.expectEqual(0, Demo.bad);
 }

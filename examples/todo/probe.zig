@@ -1,48 +1,42 @@
 const ui = @import("forms.zig");
 const app = @import("app.zig");
-const add = 0;
-const active = 2;
-const done = 3;
-const clear = 4;
-const next = 18;
-fn check(row: usize) usize {
-    return 5 + row * 2;
-}
-fn delete(row: usize) usize {
-    return 6 + row * 2;
-}
 fn id(row: usize) u64 {
     return app.visible.rows[row].peek().id;
+}
+fn expect(summary: []const u8, page: []const u8) !void {
+    try ui.expect(summary);
+    try ui.expect(page);
 }
 pub fn run() !void {
     if (app.tasks.len() != 0) return reopened();
     ui.typeText("Read");
-    ui.enter();
+    ui.submit();
     ui.typeText("Read");
-    ui.click(add);
+    try ui.press("Add");
     const second = id(1);
-    ui.click(delete(0)); // Same title, so only the ID tells them apart.
+    try ui.press("Delete"); // Same title, so only the ID tells them apart.
     if (id(0) != second) return error.WrongRowDeleted;
-    ui.click(check(0));
-    ui.click(active);
-    if (id(0) != 0) return error.Filter;
-    ui.click(done);
-    try ui.expect(2, "Done   /   0 left of 1   /   Page 1 of 1");
+    try ui.press(""); // The unchecked box.
+    try ui.press("Active");
+    if (id(0) != 0 or ui.shows("Read")) return error.Filter;
+    try ui.press("Done");
+    try expect("Done   /   0 left of 1", "Page 1 of 1");
+    if (ui.shows("Retry save")) return error.RetryShown;
 }
 fn reopened() !void {
-    try ui.expect(2, "All   /   0 left of 1   /   Page 1 of 1");
+    try expect("All   /   0 left of 1", "Page 1 of 1");
     if (!app.tasks.get(id(0)).?.done) return error.Restore;
-    ui.click(clear);
-    try ui.expect(2, "All   /   0 left of 0   /   Page 1 of 1");
-    ui.click(active); // Adding returns to All and shows the new task.
+    try ui.press("Clear done");
+    try expect("All   /   0 left of 0", "Page 1 of 1");
+    try ui.press("Active"); // Adding returns to All and shows the new task.
     for (0..7) |_| {
         ui.typeText("Task");
-        ui.enter();
+        ui.submit();
     }
-    try ui.expect(2, "All   /   7 left of 7   /   Page 2 of 2");
-    ui.click(active);
-    try ui.expect(2, "Active   /   7 left of 7   /   Page 1 of 2");
-    ui.click(next);
-    ui.click(delete(0));
-    try ui.expect(2, "Active   /   6 left of 6   /   Page 1 of 1");
+    try expect("All   /   7 left of 7", "Page 2 of 2");
+    try ui.press("Active");
+    try expect("Active   /   7 left of 7", "Page 1 of 2");
+    try ui.press("Next");
+    try ui.press("Delete");
+    try expect("Active   /   6 left of 6", "Page 1 of 1");
 }

@@ -1,6 +1,6 @@
 const ui = @import("forms.zig");
 pub const title = "System snapshot";
-var report = ui.state("");
+pub var report = ui.state("");
 extern fn host_summary(out: [*]u8, capacity: usize) c_int;
 pub fn view() void {
     ui.hint("Local hardware and kernel information.");

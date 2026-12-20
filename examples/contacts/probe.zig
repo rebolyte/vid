@@ -1,12 +1,12 @@
 const ui = @import("forms.zig");
-const vid = @import("vid.zig");
 pub fn run() !void {
     ui.typeText("Ada O'Neil");
-    vid.nextInput(false);
+    ui.nextInput(false);
     ui.typeText("ada@example.com");
-    ui.click(1);
-    try ui.expect(0, "Saved");
+    try ui.press("Save");
+    try ui.expect("Saved");
     ui.typeText("x");
-    ui.click(0);
-    try ui.expect(2, "ada@example.com");
+    try ui.expect("ada@example.comx");
+    try ui.press("Find");
+    try ui.expect("ada@example.com");
 }

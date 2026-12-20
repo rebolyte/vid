@@ -40,9 +40,7 @@ fn isDone(task: Task) bool {
 }
 fn summary() ui.Text {
     const total = tasks.len();
-    return ui.fmt("{s}   /   {d} left of {d}   /   Page {d} of {d}", .{
-        @tagName(show.get()), total - tasks.countWhere(isDone), total, visible.page.get() + 1, visible.pages.get(),
-    });
+    return ui.fmt("{s}   /   {d} left of {d}", .{ @tagName(show.get()), total - tasks.countWhere(isDone), total });
 }
 
 pub fn init() !void {
