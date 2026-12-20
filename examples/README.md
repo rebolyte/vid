@@ -61,9 +61,29 @@ Add a `probe.zig` with a `pub fn run() !void` test beside it and run `./examples
 | `derived`, `result`, `panel`, `swatch` | Show a computed value, a text signal, longer text or a color. |
 | `buttons` | Map captions to functions. Returned errors appear in the status line. |
 | `entry` | Draft field with a submit button. Clears after success. |
-| `choices`, `checklist`, `retryOn` | Enum filter, task rows and a button shown only after failure. |
+| `choices` | Switch an enum signal, with a separate action button. |
+| `collection`, `open`, `saveStatus` | A reactive list, loaded from and saved to the app's data directory. |
+| `Paged`, `checklist`, `pager` | One page of matching items, with rows and Previous and Next buttons. |
 | `react` | Run a function again when a signal it reads changes. |
 | `init`, `deinit`, `tick`, `running` | Optional app functions for setup, cleanup and timed work. |
+
+### Collections
+
+Give the item type an `id: u64 = 0` field. The collection assigns IDs, copies strings and keeps insertion order.
+
+```zig
+const Task = struct { id: u64 = 0, title: []const u8, done: bool = false };
+var tasks = ui.collection(Task, .{ .file = "todos.json" });
+const open_tasks = ui.Paged(6, &tasks, isOpen);
+
+fn isOpen(task: Task) bool {
+    return !task.done;
+}
+```
+
+Change items with `append`, `set`, `toggle`, `remove` and `removeWhere`. Read them with `items`, `get`, `len` and `countWhere` inside any reactive function and it reruns when the list changes. Signals read by the filter are tracked too, and changing one returns to the first page. Call `ui.open(&tasks)` in `init` and `tasks.close()` in `deinit`. Leave out `file` for a list that isn't saved.
+
+Every change recounts the whole list and rewrites the whole file, so this suits lists up to about the default limit of 10,000 items. Strings returned by a read are valid until the next change. See the [todo app](todo/app.zig) for a complete example.
 
 The form layout is a single fixed-width column with fixed component limits. Text input is one line of printable ASCII, up to 255 characters.
 

@@ -11,10 +11,10 @@ for name in "${apps[@]}"; do
     [[ $name =~ ^[a-z]+$ && -f ../examples/$name/app.zig ]] || { echo "Unknown example $name"; exit 1; }
     out=examples/$name
     mkdir -p "$out"
-    cp ../vid-components/{vid,forms,main}.zig ../reactive/signals.zig ../examples/"$name"/*.zig "$out/"
+    cp ../vid-components/{vid,forms,collection,main}.zig ../reactive/signals.zig ../examples/"$name"/*.zig "$out/"
     link=(-lc)
     case "$name" in
-        todo) cp ../reactive/tasks.zig ../vid-todo/model.zig "$out/" ;;
+        todo) zig/zig test "$out/collection.zig" -target aarch64-macos.14.0 -lc -fno-lld ;;
         http) link+=(-lcurl) ;;
         compression) link+=(-lz) ;;
         contacts) link+=(-lsqlite3) ;;

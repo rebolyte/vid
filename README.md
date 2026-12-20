@@ -43,6 +43,8 @@ Build one with `./examples/build.sh <name>` and launch `.build/examples/<name>/a
 | [HTTP preview](examples/http/README.md) | Fetch a URL without freezing the window. | libcurl | `http` |
 | [Stopwatch](examples/stopwatch/README.md) | Time something to a tenth of a second. | None | `stopwatch` |
 
+The todo app uses a [reactive collection](vid-components/collection.zig) for its task list, filtering, paging and saving. See [how to use one](examples/README.md#collections).
+
 ### Compare grid updates
 
 Press F1 for full redraw, F2 for all bindings with partial redraw or F3 for direct subscriptions with partial redraw. Run `.build/vid-grid/grid --bench` for the [grid test and measurements](vid-grid/README.md). The [view](vid-grid/app.zig) uses the [component library](vid-components/vid.zig).

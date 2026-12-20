@@ -3,6 +3,10 @@ const std = @import("std");
 const vid = @import("vid.zig");
 pub const c = vid.c;
 pub const rx = @import("signals.zig");
+const collections = @import("collection.zig");
+pub const collection = collections.collection;
+pub const Paged = collections.Paged;
+const Row = collections.Row;
 pub const state = vid.textState;
 pub const State = vid.TextState;
 pub const Text = vid.Text;
@@ -171,7 +175,7 @@ pub fn entry(placeholder: [:0]const u8, caption: [:0]const u8, comptime accept: 
 }
 
 // Display an enum as a segmented choice, with a separate trailing action.
-pub fn choices(selection: anytype, comptime choose: anytype, caption: [:0]const u8, comptime action: anytype) void {
+pub fn choices(selection: anytype, caption: [:0]const u8, comptime action: anytype) void {
     const tags = comptime std.meta.tags(@TypeOf(selection.peek()));
     const group = struct {
         var options: [tags.len]Obj = undefined;
@@ -181,7 +185,7 @@ pub fn choices(selection: anytype, comptime choose: anytype, caption: [:0]const 
             for (tags, options) |tag, obj| vid.surface(obj, if (active == tag) blue else muted);
         }
         fn pick(i: usize) void {
-            choose(tags[i]);
+            selected.set(tags[i]);
         }
     };
     group.selected = selection;
@@ -274,43 +278,70 @@ pub fn swatch(comptime color: fn () u32) void {
     y += 138;
 }
 
-pub const Item = struct { title: Text = .{}, checked: bool = false };
-pub const Row = rx.Signal(Item);
-pub fn checklist(rows: []Row, toggle: *const fn (usize) void, remove: *const fn (usize) void) void {
+// One row per slot of a Paged view. `title` and `done` name fields of the item.
+pub fn checklist(comptime view: type, comptime title: anytype, comptime done: anytype) void {
     const Widget = struct {
         box: Obj,
         title: Obj,
         remove: Obj,
-        binding: vid.Binding(Item),
-        fn apply(binding: *vid.Binding(Item), item: Item) void {
+        binding: vid.Binding(Row),
+        var widgets: [view.rows.len]@This() = undefined;
+
+        fn apply(binding: *vid.Binding(Row), row: Row) void {
             const self: *@This() = @fieldParentPtr("binding", binding);
+            const item = view.source.get(row.id);
             for ([_]Obj{ self.box, self.title, self.remove }) |obj| {
-                if (item.title.slice().len == 0) c.lv_obj_add_flag(obj, c.LV_OBJ_FLAG_HIDDEN) else c.lv_obj_remove_flag(obj, c.LV_OBJ_FLAG_HIDDEN);
+                if (item == null) c.lv_obj_add_flag(obj, c.LV_OBJ_FLAG_HIDDEN) else c.lv_obj_remove_flag(obj, c.LV_OBJ_FLAG_HIDDEN);
             }
-            c.lv_label_set_text(self.title, &item.title.buf);
-            c.lv_label_set_text(c.lv_obj_get_child(self.box, 0), if (item.checked) "x" else "");
-            vid.surface(self.box, if (item.checked) blue else 0xd8e3f5);
-            c.lv_obj_set_style_text_color(self.title, c.lv_color_hex(if (item.checked) muted else ink), 0);
+            const shown = item orelse return;
+            const checked = @field(shown, @tagName(done));
+            c.lv_label_set_text(self.title, &Text.from(@field(shown, @tagName(title))).buf);
+            c.lv_label_set_text(c.lv_obj_get_child(self.box, 0), if (checked) "x" else "");
+            vid.surface(self.box, if (checked) blue else 0xd8e3f5);
+            c.lv_obj_set_style_text_color(self.title, c.lv_color_hex(if (checked) muted else ink), 0);
+        }
+        fn toggle(i: usize) void {
+            view.source.toggle(view.rows[i].peek().id, done);
+        }
+        fn delete(i: usize) void {
+            view.source.remove(view.rows[i].peek().id);
         }
     };
-    const Store = struct {
-        var used: usize = 0;
-        var widgets: [12]Widget = undefined;
-    };
-    for (rows, 0..) |*item, i| {
-        if (Store.used == Store.widgets.len) @panic("VID checklist capacity");
-        const widget = &Store.widgets[Store.used];
-        Store.used += 1;
+    react(view.refresh);
+    for (&view.rows, &Widget.widgets, 0..) |*row, *widget, i| {
         widget.* = .{
-            .box = control("", left, 30, blue, i, toggle),
+            .box = control("", left, 30, blue, i, Widget.toggle),
             .title = vid.label("", left + 42, y + 6, width - 145),
-            .remove = control("Delete", left + width - 85, 85, 0x9b3c50, i, remove),
-            .binding = .{ .signal = item, .apply = Widget.apply },
+            .remove = control("Delete", left + width - 85, 85, 0x9b3c50, i, Widget.delete),
+            .binding = .{ .signal = row, .apply = Widget.apply },
         };
         c.lv_obj_set_height(widget.title, 34);
         mount(&widget.binding);
         y += 42;
     }
+}
+pub fn pager(comptime view: type) void {
+    buttons(.{ .Previous = view.previous, .Next = view.next });
+}
+
+// Report failed saves and offer to try again.
+pub fn saveStatus(comptime list: anytype) void {
+    const Status = struct {
+        fn report() void {
+            message(if (list.failed.get()) "Unsaved changes. Retry before closing." else "");
+        }
+        fn retry() void {
+            list.retry();
+        }
+    };
+    retryOn(&list.failed, Status.retry);
+    react(Status.report);
+}
+// Load a collection from this app's data directory and save its changes there.
+pub fn open(list: anytype) !void {
+    const path = try dataPath("");
+    defer std.heap.c_allocator.free(path);
+    try list.open(path);
 }
 
 // Each example owns its data. Tests override the directory before launch.
