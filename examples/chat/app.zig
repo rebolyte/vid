@@ -29,7 +29,12 @@ pub fn menu() void {
     ui.menuItem("Chat Commands", "", chat.help);
 }
 
+fn follow() void {
+    ui.useTheme(ui.themes.named(chat.theme.get()));
+}
+
 pub fn view() void {
+    ui.react(follow);
     {
         ui.row(.{ .grow = 1, .gap = 0, .place = .stretch });
         defer ui.end();
@@ -40,9 +45,8 @@ pub fn view() void {
     statusBar();
 }
 
-const side = 0xe6edf7;
 fn channelList() void {
-    ui.column(.{ .width = 170, .pad = 12, .background = side, .radius = 0 });
+    ui.column(.{ .width = 170, .style = .side });
     defer ui.end();
     ui.hint("Channels");
     {
@@ -75,7 +79,7 @@ const ChannelRow = struct {
 };
 
 fn conversation() void {
-    ui.column(.{ .pad = 14, .background = 0xffffff, .radius = 0 });
+    ui.column(.{ .style = .page });
     defer ui.end();
     ui.heading(channelName);
     {
@@ -111,7 +115,7 @@ fn messageRow(message: chat.Message) void {
             ui.paragraph(ui.fmt("* {s} {s}", .{ message.nick, message.text }).slice());
         },
         .notice => {
-            ui.color(0x526987);
+            ui.color(ui.colors.muted);
             ui.paragraph(message.text);
         },
     }
@@ -121,13 +125,12 @@ fn clock(at: i64) ui.Text {
     _ = time.localtime_r(&@as(time.time_t, at), &when);
     return ui.fmt("{d:0>2}:{d:0>2}", .{ @as(u32, @intCast(when.tm_hour)), @as(u32, @intCast(when.tm_min)) });
 }
-fn nickColor(nick: []const u8) u32 {
-    const palette = [_]u32{ 0x245bc1, 0x9b3c50, 0x1f7a5c, 0x8a5a12, 0x6b3fa0, 0x0f6f86 };
-    return palette[std.hash.Wyhash.hash(0, nick) % palette.len];
+fn nickColor(nick: []const u8) ui.Color {
+    return ui.tint(std.hash.Wyhash.hash(0, nick) % 6);
 }
 
 fn peopleList() void {
-    ui.column(.{ .width = 160, .pad = 12, .background = side, .radius = 0, .visible = &chat.show_nicks });
+    ui.column(.{ .width = 160, .style = .side, .visible = &chat.show_nicks });
     defer ui.end();
     ui.hint(peopleCount);
     ui.column(.{ .grow = 1, .scroll = true });
@@ -168,7 +171,7 @@ fn people() void {
 }
 
 fn statusBar() void {
-    ui.row(.{ .pad = 9, .background = 0xd3deee, .radius = 0 });
+    ui.row(.{ .style = .bar });
     defer ui.end();
     ui.text(status);
     ui.spacer();

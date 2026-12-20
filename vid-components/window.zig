@@ -4,6 +4,7 @@ const layout = @import("layout.zig");
 const ui = @import("forms.zig");
 const menus = @import("menu.zig");
 const rx = @import("signals.zig");
+const themes = @import("theme.zig");
 const c = layout.c;
 
 pub var testing = false;
@@ -59,6 +60,13 @@ pub const View = struct {
         c.lv_obj_invalidate(self.ui.screen);
         self.dirty = true;
     }
+    // Put the pointer somewhere, as moving the mouse would.
+    pub fn point_at(self: *View, at: c.lv_point_t, down: bool) void {
+        self.mouse = at;
+        self.down = down;
+        c.lv_indev_read(self.device);
+        self.mouse = at;
+    }
     fn present(self: *View) void {
         self.ui.settle();
         c.lv_refr_now(self.display);
@@ -84,7 +92,7 @@ pub const View = struct {
     }
 };
 
-pub fn start() !void {
+pub fn start(theme: *const themes.Theme) !void {
     c.SDL_SetMainReady();
     _ = c.SDL_SetHint("SDL_NO_SIGNAL_HANDLERS", "1");
     _ = c.SDL_SetHint("SDL_QUIT_ON_LAST_WINDOW_CLOSE", "0");
@@ -93,6 +101,7 @@ pub fn start() !void {
     wake_event = menu_event + 1;
     c.SDL_StartTextInput();
     c.lv_init();
+    themes.start(theme);
     c.SDL_AddEventWatch(watch, null);
 }
 pub fn stop() void {
@@ -126,11 +135,10 @@ pub fn create(opts: Options, kind: [:0]const u8, build: anytype) !*View {
     c.lv_indev_set_scroll_limit(device, 255); // Scroll with the wheel, not by dragging.
 
     const screen = c.lv_display_get_screen_active(display).?;
-    ui.theme(screen);
     const before = layout.active;
     layout.active = &self.ui;
     const observer = rx.untrack();
-    const saved = self.ui.begin(screen, if (opts.bare) .{ .gap = 0, .scroll = true } else .{ .gap = 12, .pad = 24, .scroll = true });
+    const saved = self.ui.begin(screen, if (opts.bare) .{ .style = .window, .gap = 0, .pad = 0, .scroll = true } else .{ .style = .window, .scroll = true });
     if (!opts.bare) ui.heading(opts.title);
     layout.attempt(layout.hold(build));
     if (!opts.bare) ui.hint(&self.ui.notice);
@@ -201,6 +209,8 @@ fn watch(_: ?*anyopaque, event: [*c]c.SDL_Event) callconv(.c) c_int {
     return 1;
 }
 pub fn presentAll() void {
+    // Tests have no clock, so let anything that is fading finish.
+    if (testing) themes.finishFades() else if (themes.fading()) c.lv_anim_refr_now();
     var view = newest;
     while (view) |v| : (view = v.older) v.present();
 }
@@ -247,6 +257,10 @@ fn dispatch(event: c.SDL_Event) bool {
             c.SDL_WINDOWEVENT_CLOSE => view.ui.closing = true,
             c.SDL_WINDOWEVENT_FOCUS_GAINED => layout.active = &view.ui,
             c.SDL_WINDOWEVENT_EXPOSED => view.dirty = true,
+            c.SDL_WINDOWEVENT_LEAVE => if (!view.down) {
+                view.mouse = .{ .x = -1, .y = -1 };
+                c.lv_indev_read(view.device);
+            },
             else => {},
         },
         c.SDL_MOUSEBUTTONDOWN, c.SDL_MOUSEBUTTONUP => if (event.button.button == c.SDL_BUTTON_LEFT) {
@@ -257,7 +271,7 @@ fn dispatch(event: c.SDL_Event) bool {
         },
         c.SDL_MOUSEMOTION => {
             view.mouse = .{ .x = event.motion.x, .y = event.motion.y };
-            if (view.down) c.lv_indev_read(view.device);
+            c.lv_indev_read(view.device); // Also finds what is under the pointer.
         },
         c.SDL_MOUSEWHEEL => scroll(view, event.wheel.y * 40),
         c.SDL_TEXTINPUT => {
@@ -314,7 +328,7 @@ pub fn snapshot(variable: [:0]const u8) !void {
     const path = std.posix.getenv(variable) orelse return;
     if (path.len == 0) return;
     const self = newest.?;
-    self.present();
+    presentAll();
     const surface = c.SDL_CreateRGBSurfaceWithFormat(0, self.width, self.height, 32, c.SDL_PIXELFORMAT_ARGB8888) orelse return error.Snapshot;
     defer c.SDL_FreeSurface(surface);
     // A texture target holds any size, whatever the hidden window reports.

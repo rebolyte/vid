@@ -17,6 +17,7 @@ pub var nick = ui.state("");
 pub var online = ui.signal(bool, false);
 pub var show_times = ui.signal(bool, true);
 pub var show_nicks = ui.signal(bool, true);
+pub var theme = ui.signal(ui.themes.Name, .Default);
 
 // --- Wire format: one JSON object per message. A hello describes a peer
 // completely and repeats every second, so a missed one doesn't matter.
@@ -295,7 +296,7 @@ fn defaultNick() []const u8 {
 
 // --- Settings, shared by every copy of the app. The last one saved wins.
 
-const Settings = struct { nick: []const u8, show_times: bool, show_nicks: bool, channels: []const []const u8 };
+const Settings = struct { nick: []const u8, show_times: bool, show_nicks: bool, theme: ui.themes.Name = .Default, channels: []const []const u8 };
 fn load() !void {
     const path = try ui.dataPath("settings.json");
     defer alloc.free(path);
@@ -308,6 +309,7 @@ fn load() !void {
     ui.set(&nick, saved.nick);
     show_times.set(saved.show_times);
     show_nicks.set(saved.show_nicks);
+    theme.set(saved.theme);
     for (saved.channels) |name| if (validChannel(name) and channelNamed(name) == null) {
         _ = try channels.append(.{ .name = name });
     };
@@ -323,6 +325,7 @@ pub fn save() !void {
         .nick = ui.read(&nick),
         .show_times = show_times.peek(),
         .show_nicks = show_nicks.peek(),
+        .theme = theme.peek(),
         .channels = names[0..channels.len()],
     }, .{ .whitespace = .indent_2 }, file.file.writer());
     try file.finish();

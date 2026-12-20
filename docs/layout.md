@@ -36,7 +36,7 @@ fn clear() void {
 | `ui.row(opts)` | Left to right, centered vertically. |
 | `ui.column(opts)` | Top to bottom, filling the width. |
 | `ui.grid(n, opts)` | In `n` equal columns, left to right and then onto the next line. |
-| `ui.group(title, opts)` | In a column on a titled white box. |
+| `ui.group(title, opts)` | In a column in a titled box. |
 
 `ui.tabs` is a container for [components](elements.md#tabs).
 
@@ -63,8 +63,8 @@ All are optional, as in `.{ .gap = 8, .pad = 12 }`.
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `gap` | Space between children | 10 |
-| `pad` | Space inside the edges | 0 (14 for groups) |
+| `gap` | Space between children | From the theme, usually 10 |
+| `pad` | Space inside the edges | From the theme. None without a `style` |
 | `width`, `height` | Fixed size in pixels | Set by the parent and content |
 | `grow` | Share of the parent's spare space | Rows share equally |
 | `place` | Position across the flow: `.stretch`, `.start`, `.center`, `.end` | `.center` in rows, `.stretch` in columns |
@@ -73,8 +73,9 @@ All are optional, as in `.{ .gap = 8, .pad = 12 }`.
 | `scroll` | Scroll vertically when content is too tall | `false` |
 | `follow` | Scroll, and stay at the bottom as content is added unless the reader scrolls up | `false` |
 | `visible` | A `bool` signal. The container takes no space while it is false | Always shown |
-| `background` | Color, such as `0xffffff` | None |
-| `radius` | Rounding of the background's corners | 5 |
+| `style` | A themed look: `.card`, `.page`, `.side` or `.bar` | None |
+| `background` | A [theme color](themes.md#colors) or `0xRRGGBB` | None |
+| `radius` | Rounding of the corners | From the theme |
 
 `place` and `pack` apply to rows and columns, not grids.
 
@@ -104,5 +105,5 @@ A growing area clips content that doesn't fit, so set `scroll` if it might overf
 | `group-box "Title" [...]` | `ui.group("Title", .{})` |
 | `tab-panel ["One" [...] "Two" [...]]` | `ui.tabs(&tab, .{ .One = ..., .Two = ... })` |
 | `field 200` | `ui.width(200)` before the element |
-| `style` | A function or a [component](components.md) |
+| `style` | [`ui.style`](themes.md#add-your-own-styles), a function or a [component](components.md) |
 | `at` | Not supported |

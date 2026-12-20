@@ -10,7 +10,7 @@ An IRC-style chat between copies of the app on one Mac. It has channels, a list 
 
 The first build also downloads and compiles ZeroMQ, which takes about a minute. Nothing is installed on your system.
 
-**Try it:** The two copies find each other within a few seconds. Both start with your macOS username, so the later one adds `_`. Change it in **Local Chat > Settings** (Command-comma), join a channel with Command-J, and type `/help` for commands.
+**Try it:** The two copies find each other within a few seconds. Both start with your macOS username, so the later one adds `_`. Change it in **Local Chat > Settings** (Command-comma), where you can also pick a theme, join a channel with Command-J, and type `/help` for commands.
 
 ## How it works
 

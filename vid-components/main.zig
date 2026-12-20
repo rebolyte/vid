@@ -4,6 +4,7 @@ const app = @import("app.zig");
 const ui = @import("forms.zig");
 const window = @import("window.zig");
 const menus = @import("menu.zig");
+const themes = @import("theme.zig");
 const c = ui.c;
 
 export fn main(argc: c_int, argv: [*][*:0]u8) c_int {
@@ -14,6 +15,13 @@ export fn main(argc: c_int, argv: [*][*:0]u8) c_int {
     };
     return 0;
 }
+// VID_THEME="Windows 95" tries any app in one of the built-in themes.
+fn chosen() ?*const themes.Theme {
+    const name = std.posix.getenv("VID_THEME") orelse return null;
+    if (std.meta.stringToEnum(ui.themes.Name, name)) |found| return ui.themes.named(found);
+    std.debug.print("No theme called {s}\n", .{name});
+    return null;
+}
 fn build() void {
     if (@hasDecl(app, "menu")) app.menu();
     if (@hasDecl(app, "settings")) menus.settings(app.settings);
@@ -22,7 +30,7 @@ fn build() void {
 }
 fn run() !void {
     if (window.testing and std.posix.getenv("VID_EXAMPLE_DIR") == null) return error.TestDirectoryRequired;
-    try window.start();
+    try window.start(chosen() orelse if (@hasDecl(app, "theme")) &app.theme else &themes.default);
     defer window.stop();
     if (@hasDecl(app, "init")) try app.init();
     defer if (@hasDecl(app, "deinit")) app.deinit();
@@ -39,7 +47,7 @@ fn run() !void {
     while (true) {
         window.presentAll();
         const busy = @hasDecl(app, "running") and app.running();
-        if (!window.run(if (busy) 50 else null)) return;
+        if (!window.run(if (themes.fading()) 15 else if (busy) 50 else null)) return;
         const now = c.SDL_GetTicks();
         c.lv_tick_inc(now -% last);
         last = now;

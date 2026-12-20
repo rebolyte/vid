@@ -63,6 +63,7 @@ VID looks for these in `app.zig`:
 | `view` | Yes | `fn () void` that declares the interface. |
 | `init`, `deinit` | No | `fn () !void` before the view, and `fn () void` after it closes. |
 | `menu`, `settings` | No | [Menu bar items](windows.md#menus), and the action for Settings in the app menu. |
+| `theme` | No | A [theme](themes.md), such as `ui.themes.dark`. |
 | `bare` | No | `true` to [fill the window](windows.md#filling-the-window) without a heading or status line. |
 | `minimum` | No | Narrowest window width. 460 by default. |
 | `size` | No | Starting size, such as `.{ .width = 760, .height = 620 }`. Otherwise the window fits its content. |
@@ -76,6 +77,7 @@ VID looks for these in `app.zig`:
 | [Layout](layout.md) | Rows, columns, grids, sizing and scrolling. |
 | [Elements](elements.md) | Every built-in element. |
 | [Components](components.md) | Reusable pieces with props and state. |
+| [Themes](themes.md) | Built-in themes, writing your own, and custom painting. |
 | [Windows and menus](windows.md) | Extra windows, the menu bar and filling the window. |
 | [Collections](collections.md) | Lists with IDs, filtering, paging and saving. |
 | [C libraries and files](native.md) | Calling C, storing data, background work and custom elements. |
@@ -91,4 +93,4 @@ VID is a prototype, and its API will change.
 - **Text input:** one line of printable ASCII, up to 255 characters. You can paste, but not select or copy.
 - **Keyboard:** Tab moves between inputs. Buttons, tabs and sliders need a pointer.
 - **Accessibility:** controls are drawn by VID, so screen readers can't see them.
-- **Appearance:** one light theme, two font sizes and no high-resolution rendering.
+- **Appearance:** no high-resolution rendering, so text looks soft on Retina screens.

@@ -74,7 +74,7 @@ Write a function that opens a container. The caller adds content and closes it:
 
 ```zig
 fn card(name: []const u8) void {
-    ui.column(.{ .pad = 16, .background = 0xffffff });
+    ui.column(.{ .style = .card });
     ui.heading(name);
 }
 

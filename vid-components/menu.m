@@ -72,3 +72,30 @@ bool vid_menu_perform(const char *title) {
     [item.menu performActionForItemAtIndex:[item.menu indexOfItem:item]];
     return true;
 }
+
+// --- Used by theme.zig
+
+// Follow the theme with title bars and the menu bar's own panels.
+void vid_dark_windows(bool dark) {
+    NSApp.appearance = dark ? [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua] : nil;
+}
+// Returns BGRA pixels that the caller keeps, or NULL if this isn't an image.
+unsigned char *vid_decode_image(const void *data, size_t len, int *width, int *height) {
+    NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:[NSData dataWithBytes:data length:len]];
+    if (!rep.CGImage) return NULL;
+    size_t w = CGImageGetWidth(rep.CGImage), h = CGImageGetHeight(rep.CGImage);
+    unsigned char *pixels = calloc(h, w * 4);
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef context = pixels ? CGBitmapContextCreate(pixels, w, h, 8, w * 4, space,
+        (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little) : NULL;
+    CGColorSpaceRelease(space);
+    if (!context) { free(pixels); return NULL; }
+    CGContextDrawImage(context, CGRectMake(0, 0, w, h), rep.CGImage);
+    CGContextRelease(context);
+    // LVGL wants colors that haven't been multiplied by their opacity.
+    for (size_t i = 0; i < w * h * 4; i += 4)
+        for (int k = 0; k < 3 && pixels[i + 3]; k++) pixels[i + k] = (pixels[i + k] * 255 + pixels[i + 3] / 2) / pixels[i + 3];
+    *width = (int)w;
+    *height = (int)h;
+    return pixels;
+}

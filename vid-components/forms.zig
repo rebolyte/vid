@@ -5,6 +5,7 @@ const layout = @import("layout.zig");
 const window = @import("window.zig");
 const menus = @import("menu.zig");
 const collections = @import("collection.zig");
+const looks = @import("theme.zig");
 pub const c = vid.c;
 pub const rx = @import("signals.zig");
 pub const signal = rx.signal;
@@ -37,21 +38,31 @@ pub const menu = menus.menu;
 pub const menuItem = menus.item;
 pub const menuToggle = menus.toggle;
 pub const menuLine = menus.line;
+// How things look. See theme.zig, and themes.zig for complete themes.
+pub const Theme = looks.Theme;
+pub const Look = looks.Look;
+pub const Style = looks.Style;
+pub const Custom = looks.Custom;
+pub const Color = looks.Color;
+pub const Font = looks.Font;
+pub const Image = looks.Image;
+pub const Draw = looks.Draw;
+pub const themes = @import("themes.zig");
+pub const colors = looks.colors;
+pub const fonts = looks.fonts;
+pub const tint = looks.tint;
+pub const style = looks.style;
+pub const styled = looks.styled;
+pub const themed = layout.themed;
+pub const useTheme = looks.useTheme;
+pub const currentTheme = looks.currentTheme;
 // This window's messages and errors, for apps that draw their own status bar.
 pub fn notice() *State {
     return &layout.active.notice;
 }
 
 const Obj = layout.Obj;
-const blue = 0x245bc1;
-const ink = 0x1c3350;
-const muted = 0x526987;
-const red = 0x9b3c50;
-const pale = 0xd8e3f5;
-const outline = 0xb4c8e6;
-const white = 0xffffff;
 const caption_width = 140;
-const line_height = 18;
 
 // --- Values
 
@@ -75,8 +86,16 @@ pub fn cString(s: *State) [*:0]const u8 {
     return s.value.buf[0..n :0].ptr;
 }
 
-fn textColor(obj: Obj, rgb: u32) void {
-    c.lv_obj_set_style_text_color(obj, c.lv_color_hex(rgb), 0);
+fn dress(obj: Obj, element: looks.Element) void {
+    looks.hook(obj, layout.skin());
+    looks.apply(obj, layout.skin(), element);
+}
+// Let the theme decide the height, rather than the surrounding row.
+fn themedHeight(obj: Obj) void {
+    _ = c.lv_obj_remove_local_style_prop(obj, c.LV_STYLE_HEIGHT, 0);
+}
+fn setState(obj: Obj, state_: c.lv_state_t, on: bool) void {
+    if (on) c.lv_obj_add_state(obj, state_) else c.lv_obj_remove_state(obj, state_);
 }
 fn subscribe(binding: anytype) void {
     binding.mount();
@@ -85,16 +104,18 @@ fn subscribe(binding: anytype) void {
 
 // --- Text
 
-var wanted_color: ?u32 = null;
+var wanted_color: ?Color = null;
 // Set the color of the next text only.
-pub fn color(rgb: u32) void {
-    wanted_color = rgb;
+pub fn color(value: Color) void {
+    wanted_color = value;
 }
 // Content is a string, a text state, or a function that computes text. The
 // last two keep the label up to date.
-fn label(content: anytype) Obj {
+fn label(content: anytype, element: ?looks.Element) Obj {
     const obj = c.lv_label_create(layout.parent()).?;
-    if (wanted_color) |rgb| textColor(obj, rgb);
+    // Text inside a control takes its look from the control.
+    if (element) |e| dress(obj, e) else looks.hook(obj, layout.skin());
+    if (wanted_color) |value| looks.textColor(obj, layout.skin(), value);
     wanted_color = null;
     const T = @TypeOf(content);
     if (T == *State) {
@@ -133,59 +154,48 @@ fn Computed(comptime F: type) type {
 fn place(obj: Obj) void {
     const cell = layout.nextIsCell();
     _ = layout.attach(obj, .text);
-    if (!cell) return;
-    c.lv_obj_set_height(obj, line_height);
-    c.lv_label_set_long_mode(obj, c.LV_LABEL_LONG_MODE_DOTS);
+    if (cell) looks.oneLine(obj);
 }
 pub fn text(content: anytype) void {
-    place(label(content));
+    place(label(content, .text));
 }
 // Text that takes the spare width of a row and wraps onto more lines.
 pub fn paragraph(content: anytype) void {
-    const obj = label(content);
+    const obj = label(content, .text);
     grow(1);
     _ = layout.attach(obj, .text);
 }
 pub fn hint(content: anytype) void {
-    const obj = label(content);
-    textColor(obj, muted);
-    place(obj);
+    place(label(content, .hint));
 }
 pub fn heading(content: anytype) void {
-    const obj = label(content);
-    c.lv_obj_set_style_text_font(obj, &c.lv_font_montserrat_24, 0);
-    place(obj);
+    place(label(content, .heading));
 }
 // A captioned line showing text that follows its source.
 pub fn result(caption: []const u8, content: anytype) void {
     captioned(caption);
     defer end();
-    const obj = label(content);
-    textColor(obj, blue);
+    const obj = label(content, .value);
     grow(1);
     place(obj);
 }
 pub const derived = result;
 pub fn panel(content: anytype) void {
-    const obj = label(content);
-    vid.surface(obj, white);
-    c.lv_obj_set_style_pad_all(obj, 14, 0);
-    c.lv_obj_set_style_text_line_space(obj, 5, 0);
+    const obj = label(content, .panel);
     _ = layout.attach(obj, .text);
-    c.lv_obj_set_height(obj, 154);
+    themedHeight(obj);
 }
 fn captioned(caption: []const u8) void {
     row(.{});
     width(caption_width);
-    text(caption);
+    place(label(caption, .label));
 }
 // A titled box around related elements. Close it with ui.end().
 pub fn group(title: []const u8, opts: Layout) void {
     var framed = opts;
-    if (framed.pad == 0) framed.pad = 14;
-    framed.background = framed.background orelse white;
+    framed.style = framed.style orelse .group;
     column(framed);
-    hint(title);
+    place(label(title, .group_title));
 }
 
 // --- Buttons
@@ -201,30 +211,34 @@ fn Button(comptime F: type) type {
         }
     };
 }
-fn control(caption: []const u8, fill: u32, action: anytype) Obj {
+fn control(caption: []const u8, element: looks.Element, action: anytype) Obj {
     const obj = c.lv_button_create(layout.parent()).?;
-    vid.surface(obj, fill);
-    c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(0x18385d), c.LV_STATE_PRESSED);
-    c.lv_obj_set_style_pad_hor(obj, 14, 0);
-    textColor(obj, white);
+    c.lv_obj_remove_flag(obj, c.LV_OBJ_FLAG_CLICK_FOCUSABLE); // Focus means keyboard focus.
+    dress(obj, element);
     const title = c.lv_label_create(obj).?;
+    looks.hook(title, layout.skin());
     c.lv_label_set_text(title, layout.dupe(caption).ptr);
     c.lv_obj_center(title);
     const button_ = layout.keep(Button(@TypeOf(action)){ .obj = obj, .action = layout.hold(action) });
     _ = c.lv_obj_add_event_cb(obj, Button(@TypeOf(action)).clicked, c.LV_EVENT_CLICKED, button_);
     _ = layout.attach(obj, .hug);
-    c.lv_obj_set_height(obj, 30);
+    themedHeight(obj);
     return obj;
 }
 pub fn button(caption: []const u8, action: anytype) void {
-    _ = control(caption, blue, action);
+    const custom = looks.take(&.{ .button, .secondary, .danger, .quiet }) orelse {
+        _ = control(caption, .button, action);
+        return;
+    };
+    looks.applyCustom(control(caption, custom.element, action), layout.skin(), custom);
+}
+// For actions that delete or discard.
+pub fn danger(caption: []const u8, action: anytype) void {
+    _ = control(caption, .danger, action);
 }
 // A low-key button for secondary actions, such as column titles.
 pub fn quiet(caption: []const u8, action: anytype) void {
-    const obj = control(caption, pale, action);
-    c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(outline), c.LV_STATE_PRESSED);
-    c.lv_obj_set_style_pad_hor(obj, 7, 0);
-    textColor(obj, ink);
+    const obj = control(caption, .quiet, action);
     c.lv_obj_align(c.lv_obj_get_child(obj, 0), c.LV_ALIGN_LEFT_MID, 0, 0);
 }
 // A row of equal buttons, such as .{ .Save = save, .Reload = load }.
@@ -233,7 +247,7 @@ pub fn buttons(actions: anytype) void {
     defer end();
     inline for (std.meta.fields(@TypeOf(actions)), 0..) |f, i| {
         grow(1);
-        _ = control(f.name, if (i == 0) blue else muted, @field(actions, f.name));
+        _ = control(f.name, if (i == 0) .button else .secondary, @field(actions, f.name));
     }
 }
 // A sidebar entry: live text, highlighted while `selected` returns true.
@@ -242,26 +256,30 @@ pub fn option(content: anytype, selected: anytype, action: anytype) void {
         obj: Obj,
         selected: layout.Held(@TypeOf(selected)),
         fn paint(self: *@This()) void {
-            const on = layout.call(self.selected);
-            c.lv_obj_set_style_bg_color(self.obj, c.lv_color_hex(blue), 0);
-            c.lv_obj_set_style_bg_opa(self.obj, if (on) 255 else 0, 0);
-            textColor(self.obj, if (on) white else ink);
+            setState(self.obj, c.LV_STATE_CHECKED, layout.call(self.selected));
         }
     };
     row(.{ .gap = 0 });
     defer end();
     grow(1);
-    const obj = control("", blue, action);
-    c.lv_obj_set_style_pad_hor(obj, 10, 0);
-    c.lv_obj_set_style_bg_opa(obj, 255, c.LV_STATE_PRESSED);
-    c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(outline), c.LV_STATE_PRESSED);
+    const obj = control("", .option, action);
     const own = c.lv_obj_get_child(obj, 0);
     c.lv_obj_delete(own);
     layout.within(obj);
-    const title = label(content);
+    const title = label(content, null);
     end();
     c.lv_obj_align(title, c.LV_ALIGN_LEFT_MID, 0, 0);
     react(bind(layout.keep(Option{ .obj = obj, .selected = layout.hold(selected) }), Option.paint));
+}
+fn checkbox(action: anytype) Obj {
+    const obj = control("", .check, action);
+    looks.apply(c.lv_obj_get_child(obj, 0).?, layout.skin(), .mark);
+    _ = c.lv_obj_remove_local_style_prop(obj, c.LV_STYLE_WIDTH, 0);
+    return obj;
+}
+fn mark(box: Obj, on: bool) void {
+    c.lv_label_set_text(c.lv_obj_get_child(box, 0), if (on) "x" else "");
+    setState(box, c.LV_STATE_CHECKED, on);
 }
 // A checkbox for a bool signal.
 pub fn check(caption: []const u8, on: *Signal(bool)) void {
@@ -269,9 +287,7 @@ pub fn check(caption: []const u8, on: *Signal(bool)) void {
         obj: Obj,
         on: *Signal(bool),
         fn paint(self: *@This()) void {
-            const checked = self.on.get();
-            c.lv_label_set_text(c.lv_obj_get_child(self.obj, 0), if (checked) "x" else "");
-            c.lv_obj_set_style_bg_color(self.obj, c.lv_color_hex(if (checked) blue else pale), 0);
+            mark(self.obj, self.on.get());
         }
         fn flip(signal_: *Signal(bool)) void {
             signal_.set(!signal_.peek());
@@ -279,9 +295,7 @@ pub fn check(caption: []const u8, on: *Signal(bool)) void {
     };
     row(.{});
     defer end();
-    width(30);
-    const obj = control("", pale, bind(on, Box.flip));
-    c.lv_obj_set_style_pad_hor(obj, 0, 0);
+    const obj = checkbox(bind(on, Box.flip));
     grow(1);
     text(caption);
     react(bind(layout.keep(Box{ .obj = obj, .on = on }), Box.paint));
@@ -297,7 +311,7 @@ fn Options(comptime E: type) type {
         pub fn view(self: *Self) void {
             inline for (tags, &self.objs) |tag, *obj| {
                 grow(1);
-                obj.* = control(@tagName(tag), muted, bind(self, struct {
+                obj.* = control(@tagName(tag), .tab, bind(self, struct {
                     fn pick(options: *Self) void {
                         options.selected.set(tag);
                     }
@@ -307,12 +321,18 @@ fn Options(comptime E: type) type {
         }
         fn paint(self: *Self) void {
             const active = self.selected.get();
-            for (tags, self.objs) |tag, obj| c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(if (tag == active) blue else muted), 0);
+            for (tags, self.objs) |tag, obj| setState(obj, c.LV_STATE_CHECKED, tag == active);
         }
     };
 }
 fn Choice(comptime Ptr: type) type {
     return @FieldType(@typeInfo(Ptr).pointer.child, "value");
+}
+// One button for each value of an enum. The current one is highlighted.
+pub fn pick(selection: anytype) void {
+    row(.{});
+    defer end();
+    add(Options(Choice(@TypeOf(selection))){ .selected = selection });
 }
 // An enum filter with a separate trailing action.
 pub fn choices(selection: anytype, caption: []const u8, action: anytype) void {
@@ -320,7 +340,7 @@ pub fn choices(selection: anytype, caption: []const u8, action: anytype) void {
     defer end();
     add(Options(Choice(@TypeOf(selection))){ .selected = selection });
     width(150);
-    _ = control(caption, muted, action);
+    _ = control(caption, .secondary, action);
 }
 // Switch between components by name: `panes` has one per value of the enum.
 // Each is mounted when first opened and keeps its state afterwards.
@@ -378,21 +398,19 @@ fn focus(next: *Input) void {
 }
 fn highlight(item: *Input, on: bool) void {
     c.lv_obj_set_style_bg_opa(item.obj, if (on) 255 else 0, c.LV_PART_CURSOR);
-    c.lv_obj_set_style_border_color(item.obj, c.lv_color_hex(if (on) blue else outline), 0);
+    setState(item.obj, c.LV_STATE_FOCUSED, on);
 }
 fn textField(s: *State, limit: u32) *Input {
     const obj = c.lv_textarea_create(layout.parent()).?;
     c.lv_textarea_set_one_line(obj, true);
     c.lv_textarea_set_max_length(obj, @min(255, limit));
     c.lv_textarea_set_text(obj, "");
-    vid.surface(obj, white);
-    c.lv_obj_set_style_pad_hor(obj, 6, 0);
-    c.lv_obj_set_style_pad_ver(obj, 5, 0);
-    c.lv_obj_set_style_border_width(obj, 1, 0);
-    c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(blue), c.LV_PART_CURSOR);
-    c.lv_obj_set_style_width(obj, 2, c.LV_PART_CURSOR);
+    c.lv_obj_remove_flag(obj, c.LV_OBJ_FLAG_CLICK_FOCUSABLE); // VID tracks focus itself.
+    dress(obj, .input);
+    looks.apply(obj, layout.skin(), .cursor);
+    looks.apply(obj, layout.skin(), .placeholder);
     if (!layout.attach(obj, .fill)) c.lv_obj_set_width(obj, 180);
-    c.lv_obj_set_height(obj, 30);
+    themedHeight(obj);
     const self = layout.keep(Input{ .obj = obj, .binding = .{ .signal = s, .apply = Input.apply } });
     self.binding.mount();
     layout.onDispose(self, Input.dispose);
@@ -434,7 +452,6 @@ pub fn entry(placeholder: []const u8, caption: []const u8, accept: anytype) void
     const item = textField(&self.draft, 255);
     item.submit = Entry.enter;
     c.lv_textarea_set_placeholder_text(item.obj, layout.dupe(placeholder).ptr);
-    c.lv_obj_set_style_text_color(item.obj, c.lv_color_hex(muted), c.LV_PART_TEXTAREA_PLACEHOLDER);
     width(110);
     button(caption, bind(self, Entry.send));
 }
@@ -456,17 +473,14 @@ pub fn slider(caption: []const u8, channel: *Signal(u8)) void {
     captioned(caption);
     defer end();
     const obj = c.lv_slider_create(layout.parent()).?;
-    vid.surface(obj, 0xdbe4f2);
-    c.lv_obj_set_style_bg_opa(obj, 255, c.LV_PART_INDICATOR);
-    c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(blue), c.LV_PART_INDICATOR);
-    c.lv_obj_set_style_radius(obj, 5, c.LV_PART_INDICATOR);
-    c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(ink), c.LV_PART_KNOB);
-    c.lv_obj_set_style_bg_opa(obj, 255, c.LV_PART_KNOB);
-    c.lv_obj_set_style_pad_all(obj, 5, c.LV_PART_KNOB);
-    c.lv_obj_set_style_margin_right(obj, 10, 0); // Room for the knob at the end.
+    c.lv_obj_remove_flag(obj, c.LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    dress(obj, .slider);
+    looks.apply(obj, layout.skin(), .progress);
+    looks.apply(obj, layout.skin(), .knob);
+    looks.allowOverhang(layout.parent()); // For the knob.
     c.lv_slider_set_range(obj, 0, 255);
     _ = layout.attach(obj, .fill);
-    c.lv_obj_set_height(obj, 10);
+    themedHeight(obj);
     const self = layout.keep(Slider{ .obj = obj, .binding = .{ .signal = channel, .apply = Slider.apply } });
     subscribe(&self.binding);
     _ = c.lv_obj_add_event_cb(obj, Slider.moved, c.LV_EVENT_VALUE_CHANGED, self);
@@ -477,12 +491,14 @@ pub fn swatch(paint_: anytype) void {
         obj: Obj,
         color: layout.Held(@TypeOf(paint_)),
         fn paint(self: *@This()) void {
-            vid.surface(self.obj, layout.call(self.color));
+            c.lv_obj_set_style_bg_color(self.obj, c.lv_color_hex(layout.call(self.color)), 0);
         }
     };
     const obj = layout.box();
+    dress(obj, .swatch);
+    c.lv_obj_set_style_bg_opa(obj, 255, 0);
     _ = layout.attach(obj, .fill);
-    c.lv_obj_set_height(obj, 120);
+    themedHeight(obj);
     react(bind(layout.keep(Swatch{ .obj = obj, .color = layout.hold(paint_) }), Swatch.paint));
 }
 
@@ -506,13 +522,12 @@ fn Check(comptime list: type, comptime title: anytype, comptime done: anytype) t
         pub fn view(self: *Self) void {
             self.line = layout.open(.row, 1, .{ .height = 30 });
             defer end();
-            width(30);
-            self.box = control("", pale, bind(self, toggle));
-            c.lv_obj_set_style_pad_hor(self.box, 0, 0);
-            self.title = label("");
+            self.box = checkbox(bind(self, toggle));
+            self.title = label("", .text);
+            looks.apply(self.title, layout.skin(), .done);
             grow(1);
             place(self.title);
-            _ = control("Delete", red, bind(self, delete));
+            danger("Delete", bind(self, delete));
             self.binding = .{ .signal = self.slot, .apply = apply };
             subscribe(&self.binding);
         }
@@ -524,9 +539,8 @@ fn Check(comptime list: type, comptime title: anytype, comptime done: anytype) t
             const shown = item orelse return;
             const checked = @field(shown, @tagName(done));
             c.lv_label_set_text(self.title, &Text.from(@field(shown, @tagName(title))).buf);
-            c.lv_label_set_text(c.lv_obj_get_child(self.box, 0), if (checked) "x" else "");
-            vid.surface(self.box, if (checked) blue else pale);
-            textColor(self.title, if (checked) muted else ink);
+            mark(self.box, checked);
+            setState(self.title, c.LV_STATE_CHECKED, checked);
         }
         fn toggle(self: *Self) void {
             list.source.toggle(self.slot.peek().id, done);
@@ -577,7 +591,7 @@ fn SaveStatus(comptime List: type) type {
             defer end();
             grow(1);
             text("Unsaved changes. Retry before closing.");
-            _ = control("Retry save", red, bind(self, retry));
+            danger("Retry save", bind(self, retry));
             react(bind(self, update));
         }
         fn update(self: *Self) void {
@@ -611,12 +625,6 @@ pub fn open(list: anytype) !void {
 
 // --- Keyboard, used by window.zig
 
-pub fn theme(screen: Obj) void {
-    c.lv_obj_set_style_bg_color(screen, c.lv_color_hex(0xf5f7fc), 0);
-    c.lv_obj_set_style_bg_opa(screen, 255, 0);
-    c.lv_obj_set_style_text_font(screen, &c.lv_font_montserrat_14, 0);
-    textColor(screen, ink);
-}
 pub fn editor() ?Obj {
     const item = focusedIn(layout.active) orelse return null;
     // A hidden input, such as one in another tab, must not receive keys.
@@ -705,6 +713,25 @@ pub fn expect(want: []const u8) !void {
 }
 pub fn press(caption: []const u8) !void {
     try pressNth(caption, 0);
+}
+// Move the pointer over a button, optionally holding it down.
+pub fn hover(caption: []const u8, down: bool) !void {
+    var match = Match{ .want = caption, .class = &c.lv_button_class };
+    const obj = find(&match) orelse return error.NoButton;
+    var view = window.newest;
+    while (view) |v| : (view = v.older) if (&v.ui == layout.windowOf(obj)) {
+        v.ui.settle();
+        var area: c.lv_area_t = undefined;
+        c.lv_obj_get_coords(obj, &area);
+        v.point_at(.{ .x = @divTrunc(area.x1 + area.x2, 2), .y = @divTrunc(area.y1 + area.y2, 2) }, down);
+    };
+}
+// A button's background color in its current state.
+pub fn colorOf(caption: []const u8) !u32 {
+    var match = Match{ .want = caption, .class = &c.lv_button_class };
+    const obj = find(&match) orelse return error.NoButton;
+    const shown = c.lv_obj_get_style_bg_color(obj, 0);
+    return @as(u32, shown.red) << 16 | @as(u32, shown.green) << 8 | shown.blue;
 }
 // Click a button, after checking that a pointer could reach it.
 pub fn pressNth(caption: []const u8, n: usize) !void {

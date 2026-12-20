@@ -5,6 +5,7 @@
 // nested scope that is replaced when a signal they read changes.
 const std = @import("std");
 const vid = @import("vid.zig");
+const themes = @import("theme.zig");
 pub const c = vid.c;
 pub const rx = @import("signals.zig");
 pub const Obj = *c.lv_obj_t;
@@ -129,8 +130,8 @@ pub fn react(f: anytype) void {
 // --- Layout
 
 pub const Layout = struct {
-    gap: i32 = 10,
-    pad: i32 = 0,
+    gap: ?i32 = null, // Otherwise decided by the theme.
+    pad: ?i32 = null,
     width: ?i32 = null, // Pixels. Otherwise decided by the parent.
     height: ?i32 = null, // Pixels. Otherwise fits the content.
     grow: ?u8 = null, // Share of the parent's spare space.
@@ -138,8 +139,9 @@ pub const Layout = struct {
     pack: Pack = .start, // Along the flow.
     wrap: bool = false,
     scroll: bool = false,
-    background: ?u32 = null,
-    radius: i32 = 5, // Corner rounding of the background.
+    style: ?themes.Element = null, // A themed container, such as .side or .card.
+    background: ?themes.Color = null,
+    radius: ?i32 = null,
     follow: bool = false, // Scroll, staying at the bottom as content is added.
     visible: ?*rx.Signal(bool) = null, // Takes no space while false.
 };
@@ -149,6 +151,7 @@ const Kind = enum { row, column, grid };
 const Frame = struct {
     obj: Obj,
     kind: Kind,
+    skin: ?*themes.Skin = null, // Otherwise the parent's.
     bounded: bool = true, // Width comes from outside, so children can share it.
     stretch: bool = true,
     columns: usize = 1,
@@ -209,6 +212,20 @@ pub fn spacer() void {
     c.lv_obj_set_height(obj, 1);
 }
 
+// Use another theme inside this container. It looks like a small window.
+pub fn themed(theme: *const themes.Theme, opts: Layout) void {
+    const outer = &frames[depth - 1];
+    const before = outer.skin;
+    outer.skin = themes.skinFor(theme);
+    defer outer.skin = before;
+    var own = opts;
+    own.style = own.style orelse .window;
+    _ = open(.column, 1, own);
+}
+
+pub fn skin() *themes.Skin {
+    return frames[depth - 1].skin.?;
+}
 pub fn parent() Obj {
     return frames[depth - 1].obj;
 }
@@ -253,7 +270,7 @@ pub fn open(kind: Kind, columns: usize, opts: Layout) Obj {
     if (opts.grow) |share| grow(share);
     const bounded = attach(obj, .fill);
     if (opts.height) |h| c.lv_obj_set_height(obj, h);
-    style(obj, kind, opts);
+    arrange(obj, kind, opts);
     push(.{ .obj = obj, .kind = kind, .columns = @max(1, columns), .bounded = bounded, .stretch = switch (kind) {
         .row => opts.place == .stretch,
         else => (opts.place orelse .stretch) == .stretch,
@@ -263,14 +280,20 @@ pub fn open(kind: Kind, columns: usize, opts: Layout) Obj {
 fn push(frame: Frame) void {
     if (depth == frames.len) @panic("Layout nested too deeply");
     frames[depth] = frame;
+    if (frame.skin == null) frames[depth].skin = frames[depth - 1].skin;
     depth += 1;
 }
-fn style(obj: Obj, kind: Kind, opts: Layout) void {
-    c.lv_obj_set_style_pad_all(obj, opts.pad, 0);
-    c.lv_obj_set_style_pad_row(obj, opts.gap, 0);
-    c.lv_obj_set_style_pad_column(obj, opts.gap, 0);
-    if (opts.background) |color| vid.surface(obj, color);
-    if (opts.background != null) c.lv_obj_set_style_radius(obj, opts.radius, 0);
+fn arrange(obj: Obj, kind: Kind, opts: Layout) void {
+    const look = skin();
+    const custom = themes.take(&.{ .window, .container, .group, .card, .page, .side, .bar });
+    themes.hook(obj, look);
+    themes.apply(obj, look, .container);
+    if (opts.style orelse if (custom) |own| own.element else null) |element| if (element != .container) themes.apply(obj, look, element);
+    if (custom) |own| themes.applyCustom(obj, look, own);
+    if (opts.pad) |pad| c.lv_obj_set_style_pad_all(obj, pad, 0);
+    if (opts.gap) |gap| c.lv_obj_set_style_pad_gap(obj, gap, 0);
+    if (opts.background) |color| themes.background(obj, look, color);
+    if (opts.radius) |radius| c.lv_obj_set_style_radius(obj, radius, 0);
     if (opts.scroll or opts.follow) scrollable(obj);
     if (opts.follow) follow(obj);
     if (opts.visible) |signal| {
@@ -303,10 +326,7 @@ fn scrollable(obj: Obj) void {
     c.lv_obj_add_flag(obj, c.LV_OBJ_FLAG_SCROLLABLE);
     c.lv_obj_remove_flag(obj, c.LV_OBJ_FLAG_SCROLL_ELASTIC | c.LV_OBJ_FLAG_SCROLL_MOMENTUM);
     c.lv_obj_set_scroll_dir(obj, c.LV_DIR_VER);
-    c.lv_obj_set_style_width(obj, 6, c.LV_PART_SCROLLBAR);
-    c.lv_obj_set_style_radius(obj, 3, c.LV_PART_SCROLLBAR);
-    c.lv_obj_set_style_bg_opa(obj, 120, c.LV_PART_SCROLLBAR);
-    c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(0x526987), c.LV_PART_SCROLLBAR);
+    themes.apply(obj, skin(), .scrollbar);
 }
 
 // --- Components
@@ -330,6 +350,8 @@ fn build(held: anytype) void {
     if (@typeInfo(Result(@TypeOf(held))) == .error_union) {
         call(held) catch |err| {
             const label = c.lv_label_create(parent()).?;
+            themes.hook(label, skin());
+            themes.apply(label, skin(), .text);
             c.lv_label_set_text(label, &describe(err).buf);
             _ = attach(label, .text);
         };
@@ -493,15 +515,21 @@ pub fn each(comptime list: anytype, comptime matches: anytype, comptime row_: an
             self.entries = next;
             self.version = list.version.peek();
         }
+        // Rows are spaced like the container they are in, in every theme.
+        fn space(self: *Self) void {
+            _ = themes.currentTheme();
+            c.lv_obj_set_style_pad_row(self.frame.obj, c.lv_obj_get_style_pad_row(c.lv_obj_get_parent(self.frame.obj), 0), 0);
+        }
         fn dispose(self: *Self) void {
             self.effect.dispose();
             for (self.entries.items) |entry| entry.destroy();
             self.entries.deinit(std.heap.c_allocator);
         }
     };
-    _ = open(.column, 1, .{ .gap = c.lv_obj_get_style_pad_row(parent(), 0) });
+    _ = open(.column, 1, .{});
     const self = keep(List{ .frame = frames[depth - 1] });
     end();
+    react(bind(self, List.space));
     self.effect.start();
     onDispose(self, List.dispose);
 }
@@ -559,7 +587,7 @@ pub const Window = struct {
         scope = &self.scope;
         self.screen = screen;
         c.lv_obj_set_user_data(screen, self);
-        push(.{ .obj = screen, .kind = .column });
+        push(.{ .obj = screen, .kind = .column, .skin = themes.main });
         self.root = open(.column, 1, opts);
         c.lv_obj_set_width(self.root, c.lv_pct(100));
         return saved;

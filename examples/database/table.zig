@@ -36,7 +36,7 @@ pub const Table = struct {
             }
         }
         while (try query.next()) {
-            ui.row(.{ .gap = 4, .pad = 7, .background = 0xffffff });
+            ui.row(.{ .gap = 4, .pad = 7, .style = .card });
             defer ui.end();
             for (0..query.columns()) |i| {
                 ui.grow(1);

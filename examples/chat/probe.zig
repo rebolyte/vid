@@ -90,7 +90,10 @@ fn second() !void {
     try ui.expect("Username in use"); // Stays open and explains why.
     for (0..3) |_| ui.c.lv_textarea_delete_char(ui.editor().?);
     ui.typeText("zoe");
+    try ui.press("REBOL 2");
+    if (try ui.colorOf("Send") != 0x245bc1) return error.ThemeBeforeSave;
     try ui.press("Save");
+    if (try ui.colorOf("Send") != 0x4278c0) return error.ThemeNotSaved;
     if (ui.shows("Username")) return error.SettingsStillOpen;
     try ui.expect("zoe");
     say("/me waves");

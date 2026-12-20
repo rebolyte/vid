@@ -14,7 +14,7 @@ Where an element takes **content**, pass a string for fixed text, a pointer to t
 | `ui.panel(content)` | Longer text on a white box 154 pixels tall. |
 | `ui.swatch(function)` | A block of color. The function returns a `u32` such as `0x2080c0`. |
 
-Call `ui.color(0x9b3c50)` first to color the next text.
+Call `ui.color(ui.colors.accent)` first to color the next text. It takes [theme colors](themes.md#colors) or `0xRRGGBB`.
 
 ## Editing values
 
@@ -45,6 +45,7 @@ fn add(name: []const u8) !void {
 | Element | Makes |
 | --- | --- |
 | `ui.button(caption, action)` | One button. |
+| `ui.danger(caption, action)` | A button for deleting or discarding. |
 | `ui.quiet(caption, action)` | A pale button for secondary actions. |
 | `ui.buttons(.{ .Save = save, .@"Save as" = saveAs })` | A row of equal buttons. The first is highlighted. |
 
@@ -54,7 +55,9 @@ If an action returns an error, its name appears in the status line at the bottom
 
 ## Choices
 
-`ui.choices(&signal, caption, action)` shows a button for each value of an enum, followed by a separate action button.
+`ui.pick(&signal)` shows a button for each value of an enum, with the current one highlighted.
+
+`ui.choices(&signal, caption, action)` does the same, followed by a separate action button.
 
 ```zig
 const Show = enum { All, Active, Done };
