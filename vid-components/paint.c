@@ -78,7 +78,16 @@ void vid_draw_text(lv_layer_t *layer, lv_obj_t *obj, const char *text, const lv_
     lv_draw_label(layer, &dsc, area);
 }
 // An image LVGL can draw, from BGRA pixels it may keep.
-const void *vid_image(uint8_t *pixels, int width, int height) {
+const void *vid_image(uint8_t *pixels, int width, int height, int scale) {
+    if (scale > 1) { // LVGL draws one image pixel per screen pixel.
+        uint32_t *from = (uint32_t *)pixels, *to = malloc((size_t)width * height * scale * scale * 4);
+        for (int y = 0; y < height * scale; y++)
+            for (int x = 0; x < width * scale; x++) to[y * width * scale + x] = from[y / scale * width + x / scale];
+        free(pixels);
+        pixels = (uint8_t *)to;
+        width *= scale;
+        height *= scale;
+    }
     lv_image_dsc_t *image = calloc(1, sizeof *image);
     image->header.magic = LV_IMAGE_HEADER_MAGIC;
     image->header.cf = LV_COLOR_FORMAT_ARGB8888;

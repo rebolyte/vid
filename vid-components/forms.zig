@@ -16,6 +16,7 @@ pub const Paged = collections.Paged;
 pub const state = vid.textState;
 pub const State = vid.TextState;
 pub const Text = vid.Text;
+pub const px = vid.px; // Points to pixels, for calling LVGL directly.
 
 pub const Layout = layout.Layout;
 pub const row = layout.row;
@@ -415,7 +416,7 @@ fn textField(s: *State, limit: u32) *Input {
     dress(obj, .input);
     looks.apply(obj, layout.skin(), .cursor);
     looks.apply(obj, layout.skin(), .placeholder);
-    if (!layout.attach(obj, .fill)) c.lv_obj_set_width(obj, 180);
+    if (!layout.attach(obj, .fill)) c.lv_obj_set_width(obj, px(180));
     themedHeight(obj);
     const self = layout.keep(Input{ .obj = obj, .binding = .{ .signal = s, .apply = Input.apply } });
     self.binding.mount();
@@ -560,7 +561,7 @@ fn canvas(obj: Obj, component: anytype, size: Size) void {
     };
     if (size.width) |w| width(w);
     _ = layout.attach(obj, .fill);
-    c.lv_obj_set_height(obj, size.height);
+    c.lv_obj_set_height(obj, px(size.height));
     c.lv_obj_add_flag(obj, painted);
     const self = layout.keep(Canvas{ .obj = obj, .skin = layout.skin(), .component = component });
     _ = c.lv_obj_add_event_cb(obj, Canvas.happened, c.LV_EVENT_ALL, self);
@@ -801,7 +802,7 @@ pub fn hover(caption: []const u8, down: bool) !void {
         v.ui.settle();
         var area: c.lv_area_t = undefined;
         c.lv_obj_get_coords(obj, &area);
-        v.point_at(.{ .x = @divTrunc(area.x1 + area.x2, 2), .y = @divTrunc(area.y1 + area.y2, 2) }, down);
+        v.point_at(.{ .x = @divTrunc(area.x1 + area.x2, 2 * vid.scale), .y = @divTrunc(area.y1 + area.y2, 2 * vid.scale) }, down);
     };
 }
 // A button's background color in its current state.

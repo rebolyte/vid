@@ -112,7 +112,7 @@ fn progress(value: *ui.Signal(i32)) void {
     ui.c.lv_obj_set_style_bg_opa(obj, 255, ui.c.LV_PART_INDICATOR);
     ui.c.lv_obj_set_style_bg_color(obj, ui.c.lv_color_hex(0x245bc1), ui.c.LV_PART_INDICATOR);
     _ = layout.attach(obj, .fill);
-    ui.c.lv_obj_set_height(obj, 12);
+    ui.c.lv_obj_set_height(obj, ui.px(12));
     const bar = layout.keep(Bar{ .obj = obj, .value = value });
     ui.react(ui.bind(bar, Bar.update));
 }
@@ -125,4 +125,4 @@ fn progress(value: *ui.Signal(i32)) void {
 | `layout.keep(value)` | Stores a value until the element is removed, and returns a pointer. |
 | `layout.onDispose(ptr, method)` | Calls `method` when the element is removed. |
 
-Elements have no default theme, so set the colors you need.
+Elements have no default theme, so set the colors you need. LVGL measures in pixels, so wrap sizes in `ui.px`.

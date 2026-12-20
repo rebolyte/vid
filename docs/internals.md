@@ -34,6 +34,8 @@ VID_EXAMPLE_DIR=$(mktemp -d) VID_SNAPSHOT_END=after.bmp .build/examples/todo/app
 
 `VID_SNAPSHOT_START` saves the first view, and `VID_SNAPSHOT_WIDE` the view at 1000 pixels. Set `VID_THEME` to test in another [theme](themes.md#use-a-theme).
 
+Tests draw at one pixel per point so that results match on every Mac. Set `VID_SCALE=2` to test and take screenshots as on a Retina screen. Text can be a little wider or narrower there, so check tight layouts at both.
+
 `./docs/check.sh` builds and runs every complete app in these pages.
 
 ## Source map
@@ -71,6 +73,12 @@ Batching matters for safety as well as speed. A button may remove itself by rebu
 Each theme is compiled into LVGL styles that widgets share: one for each element and state. Switching rewrites those styles and redraws, so no widget is rebuilt and no view runs again. Bevels, text shadows and painters are custom LVGL style properties, which lets them follow states and inheritance like built-in ones.
 
 Looks set on one widget, such as `.pad = 8`, override the theme and stay when it changes.
+
+## Points and pixels
+
+Apps and themes measure in points. [vid.zig](../vid-components/vid.zig) has `px`, which converts them where they are handed to LVGL, so everything after that is in real pixels. The scale is chosen once, from the sharpest connected screen. On an ordinary screen beside a Retina one, SDL2 scales the finished window down.
+
+Fonts are opened at their real size. Montserrat is built in at both. Images in themes are enlarged.
 
 ## Ownership
 

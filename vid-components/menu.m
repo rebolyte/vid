@@ -99,3 +99,9 @@ unsigned char *vid_decode_image(const void *data, size_t len, int *width, int *h
     *height = (int)h;
     return pixels;
 }
+// Pixels per point on the sharpest screen.
+int vid_screen_scale(void) {
+    CGFloat scale = 1;
+    for (NSScreen *screen in NSScreen.screens) scale = MAX(scale, screen.backingScaleFactor);
+    return scale > 1 ? 2 : 1;
+}

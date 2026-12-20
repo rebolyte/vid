@@ -147,7 +147,7 @@ const Overview = struct {
             cardTitle("Revenue", "Hover a bar for its value.");
             ui.add(parts.Chart{});
         }
-        ui.column(.{ .style = .card, .width = 292 });
+        ui.column(.{ .style = .card, .width = 308 });
         defer ui.end();
         cardTitle("Recent sales", "The latest five orders.");
         ui.dynamic(sales);

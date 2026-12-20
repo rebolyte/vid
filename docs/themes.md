@@ -132,7 +132,7 @@ Use one of `ui.fonts`, a TrueType file, or a font built into the app:
 .heading = .{ .font = .{ .data = @embedFile("Inter.ttf") }, .size = 28 },
 ```
 
-`ui.fonts` has `andale_mono`, `arial`, `arial_bold`, `comic`, `comic_bold`, `courier`, `microsoft`, `monaco` and `tahoma_bold`, which come with macOS. The default, `montserrat`, is built in and only comes in 14, 16 and 24 pixels. If a file can't be opened, Montserrat is used and a message is printed.
+`ui.fonts` has `andale_mono`, `arial`, `arial_bold`, `comic`, `comic_bold`, `courier`, `microsoft`, `monaco` and `tahoma_bold`, which come with macOS. The default, `montserrat`, is built in and only comes in sizes 14, 16 and 24. If a file can't be opened, Montserrat is used and a message is printed.
 
 A `fallback` supplies characters a font doesn't have. With an icon font there, icons can go in any text or caption, and they win over private-use characters in the text font: `ui.Font{ .data = text, .fallback = &icons }`. If the icons sit too high, `.lower = 0.1` on their font moves them down by a tenth of their size.
 

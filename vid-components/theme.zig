@@ -7,6 +7,7 @@ const rx = @import("signals.zig");
 const motion = @import("motion.zig");
 const c = vid.c;
 const Obj = *c.lv_obj_t;
+const px = vid.px;
 const alloc = std.heap.c_allocator;
 
 extern fn vid_decode_image(data: *const anyopaque, len: usize, width: *c_int, height: *c_int) ?[*]u8;
@@ -36,7 +37,7 @@ extern fn vid_draw_line(layer: ?*anyopaque, x1: c_int, y1: c_int, x2: c_int, y2:
 extern fn vid_draw_triangle(layer: ?*anyopaque, points: *const [6]c_int, color: c.lv_color_t, opacity: c_int) void;
 extern fn vid_draw_text(layer: ?*anyopaque, obj: Obj, text: [*:0]const u8, font: ?*const c.lv_font_t, area: *const c.lv_area_t, color: c.lv_color_t, opacity: c_int, one_line: bool, left: bool) void;
 extern fn vid_font(data: *const anyopaque, len: usize, size: c_int, lower: c_int, fallback: *const c.lv_font_t) ?*c.lv_font_t;
-extern fn vid_image(pixels: [*]u8, width: c_int, height: c_int) *const anyopaque;
+extern fn vid_image(pixels: [*]u8, width: c_int, height: c_int, scale: c_int) *const anyopaque;
 
 // --- Colors
 
@@ -376,7 +377,7 @@ pub const Skin = struct {
     fn slim(s: *c.lv_style_t) void {
         var wide: c.lv_style_value_t = undefined;
         var color: c.lv_style_value_t = undefined;
-        if (c.lv_style_get_prop(s, c.LV_STYLE_WIDTH, &wide) != c.LV_STYLE_RES_FOUND or wide.num > 3) return;
+        if (c.lv_style_get_prop(s, c.LV_STYLE_WIDTH, &wide) != c.LV_STYLE_RES_FOUND or wide.num > px(3)) return;
         if (c.lv_style_get_prop(s, c.LV_STYLE_BG_COLOR, &color) != c.LV_STYLE_RES_FOUND) return;
         c.lv_style_set_bg_opa(s, 0);
         c.lv_style_set_border_side(s, c.LV_BORDER_SIDE_LEFT);
@@ -440,24 +441,24 @@ pub const Skin = struct {
             c.lv_style_set_bg_image_tiled(s, v.tile);
         }
         if (look.border) |v| {
-            c.lv_style_set_border_width(s, v.width);
+            c.lv_style_set_border_width(s, px(v.width));
             c.lv_style_set_border_color(s, self.hex(v.color));
             c.lv_style_set_border_side(s, sides(v));
         }
         if (look.outline) |v| {
-            c.lv_style_set_outline_width(s, v.width);
+            c.lv_style_set_outline_width(s, px(v.width));
             c.lv_style_set_outline_color(s, self.hex(v.color));
-            c.lv_style_set_outline_pad(s, v.gap);
+            c.lv_style_set_outline_pad(s, px(v.gap));
         }
         if (look.shadow) |v| {
             c.lv_style_set_shadow_color(s, self.hex(v.color));
             c.lv_style_set_shadow_opa(s, v.opacity);
-            c.lv_style_set_shadow_width(s, v.blur);
-            c.lv_style_set_shadow_offset_x(s, v.x);
-            c.lv_style_set_shadow_offset_y(s, v.y);
-            c.lv_style_set_shadow_spread(s, v.spread);
+            c.lv_style_set_shadow_width(s, px(v.blur));
+            c.lv_style_set_shadow_offset_x(s, px(v.x));
+            c.lv_style_set_shadow_offset_y(s, px(v.y));
+            c.lv_style_set_shadow_spread(s, px(v.spread));
         }
-        if (look.radius) |v| c.lv_style_set_radius(s, v);
+        if (look.radius) |v| c.lv_style_set_radius(s, px(v));
         if (look.color) |v| c.lv_style_set_text_color(s, self.hex(v));
         if (look.font != null or look.size != null) {
             face.* = .{ .font = look.font orelse face.font, .size = look.size orelse face.size };
@@ -469,15 +470,15 @@ pub const Skin = struct {
             .right => c.LV_TEXT_ALIGN_RIGHT,
         });
         if (look.text_opacity) |v| c.lv_style_set_text_opa(s, v);
-        if (look.letter_space) |v| c.lv_style_set_text_letter_space(s, v);
-        if (look.line_space) |v| c.lv_style_set_text_line_space(s, v);
+        if (look.letter_space) |v| c.lv_style_set_text_letter_space(s, px(v));
+        if (look.line_space) |v| c.lv_style_set_text_line_space(s, px(v));
         if (look.underline) |v| c.lv_style_set_text_decor(s, if (v) c.LV_TEXT_DECOR_UNDERLINE else c.LV_TEXT_DECOR_NONE);
-        if (look.pad_x) |v| c.lv_style_set_pad_hor(s, v);
-        if (look.pad_y) |v| c.lv_style_set_pad_ver(s, v);
-        if (look.gap) |v| c.lv_style_set_pad_gap(s, v);
-        if (look.width) |v| c.lv_style_set_width(s, v);
-        if (look.min_width) |v| c.lv_style_set_min_width(s, v);
-        if (look.height) |v| c.lv_style_set_height(s, v);
+        if (look.pad_x) |v| c.lv_style_set_pad_hor(s, px(v));
+        if (look.pad_y) |v| c.lv_style_set_pad_ver(s, px(v));
+        if (look.gap) |v| c.lv_style_set_pad_gap(s, px(v));
+        if (look.width) |v| c.lv_style_set_width(s, px(v));
+        if (look.min_width) |v| c.lv_style_set_min_width(s, px(v));
+        if (look.height) |v| c.lv_style_set_height(s, px(v));
         if (look.fade) |v| {
             const fade = self.keep(@as(c.lv_style_transition_dsc_t, undefined));
             c.lv_style_transition_dsc_init(fade, &faded, c.lv_anim_path_ease_out, v, 0, null);
@@ -528,7 +529,9 @@ fn get(comptime T: type, obj: Obj, prop: c.lv_style_prop_t) ?T {
 const Opened = struct { font: Font, size: i32, face: *c.lv_font_t };
 var opened: std.ArrayListUnmanaged(Opened) = .empty;
 fn typeface(face: Face) *const c.lv_font_t {
-    const built_in: *const c.lv_font_t = if (face.size >= 20) &c.lv_font_montserrat_24 else if (face.size >= 16) &c.lv_font_montserrat_16 else &c.lv_font_montserrat_14;
+    const built_in: *const c.lv_font_t = if (vid.scale == 1)
+        (if (face.size >= 20) &c.lv_font_montserrat_24 else if (face.size >= 16) &c.lv_font_montserrat_16 else &c.lv_font_montserrat_14)
+    else if (face.size >= 20) &c.lv_font_montserrat_48 else if (face.size >= 16) &c.lv_font_montserrat_32 else &c.lv_font_montserrat_28;
     if (face.font.file == null and face.font.data == null) return built_in;
     for (opened.items) |item| if (item.size == face.size and std.meta.eql(item.font, face.font)) return item.face;
     const data = face.font.data orelse mapped(face.font.file.?) catch |err| {
@@ -536,8 +539,8 @@ fn typeface(face: Face) *const c.lv_font_t {
         return built_in;
     };
     const fallback = if (face.font.fallback) |other| typeface(.{ .font = other.*, .size = face.size }) else built_in;
-    const lower: c_int = @intFromFloat(@round(face.font.lower * @as(f32, @floatFromInt(face.size))));
-    const font = vid_font(data.ptr, data.len, face.size, lower, fallback) orelse {
+    const lower: c_int = @intFromFloat(@round(face.font.lower * @as(f32, @floatFromInt(px(face.size)))));
+    const font = vid_font(data.ptr, data.len, px(face.size), lower, fallback) orelse {
         std.debug.print("Not a TrueType font: {s}\n", .{face.font.file orelse "embedded data"});
         return built_in;
     };
@@ -562,7 +565,7 @@ fn bitmap(image: Image) ?*const anyopaque {
         std.debug.print("A theme's image isn't a PNG or JPEG\n", .{});
         return null;
     };
-    const dsc = vid_image(pixels, w, h);
+    const dsc = vid_image(pixels, w, h, vid.scale);
     bitmaps.put(alloc, image.data.ptr, dsc) catch @panic("Out of memory");
     return dsc;
 }
@@ -658,7 +661,7 @@ pub fn oneLine(obj: Obj) void {
     fitLine(obj);
 }
 fn fitLine(obj: Obj) void {
-    const height = c.lv_font_get_line_height(c.lv_obj_get_style_text_font(obj, 0)) + 2;
+    const height = c.lv_font_get_line_height(c.lv_obj_get_style_text_font(obj, 0)) + px(2);
     if (c.lv_obj_get_style_height(obj, 0) != height) c.lv_obj_set_height(obj, height);
 }
 
@@ -687,9 +690,9 @@ const Hook = struct {
                 c.lv_event_stop_processing(e);
             },
             c.LV_EVENT_REFR_EXT_DRAW_SIZE => {
-                if (c.lv_obj_has_flag(obj, c.LV_OBJ_FLAG_OVERFLOW_VISIBLE)) c.lv_event_set_ext_draw_size(e, overhang);
+                if (c.lv_obj_has_flag(obj, c.LV_OBJ_FLAG_OVERFLOW_VISIBLE)) c.lv_event_set_ext_draw_size(e, px(overhang));
                 if (is_label) if (get(*const TextShadow, obj, prop_text_shadow)) |shadow|
-                    c.lv_event_set_ext_draw_size(e, @intCast(@max(@abs(shadow.x), @abs(shadow.y)) + 2));
+                    c.lv_event_set_ext_draw_size(e, px(@intCast(@max(@abs(shadow.x), @abs(shadow.y)) + 2)));
             },
             c.LV_EVENT_DRAW_MAIN => {
                 if (get(Painter, obj, prop_draw)) |paint| {
@@ -710,14 +713,14 @@ const Hook = struct {
         if (shadow.x == 0 and shadow.y == 0) return;
         var area: c.lv_area_t = undefined;
         c.lv_obj_get_content_coords(obj, &area);
-        c.lv_area_move(&area, shadow.x, shadow.y);
+        c.lv_area_move(&area, px(shadow.x), px(shadow.y));
         vid_draw_text(lv_event_get_layer(e), obj, c.lv_label_get_text(obj), null, &area, skin.hex(shadow.color), -1, c.lv_obj_get_style_width(obj, 0) == c.LV_SIZE_CONTENT, false);
     }
 };
 
 // --- Painting
 
-// What a painter draws with. Positions are relative to the element's top left,
+// What a painter draws with. Positions are points from the element's top left,
 // and drawing is clipped to the element.
 pub const Draw = struct {
     width: i32,
@@ -729,6 +732,8 @@ pub const Draw = struct {
     value: f32 = 0, // A slider's position, from 0 to 1.
     pointer: ?c.lv_point_t = null, // While over the element. Moves redraw `ui.paint` only.
     opacity: i32,
+    right: i32, // Its far edges in pixels, which may fall between points.
+    bottom: i32,
     x: i32,
     y: i32,
     obj: Obj,
@@ -740,8 +745,10 @@ pub const Draw = struct {
         var bounds: c.lv_area_t = undefined;
         c.lv_obj_get_coords(obj, &bounds);
         var self = Draw{
-            .width = c.lv_area_get_width(&bounds),
-            .height = c.lv_area_get_height(&bounds),
+            .width = @divTrunc(c.lv_area_get_width(&bounds), vid.scale),
+            .height = @divTrunc(c.lv_area_get_height(&bounds), vid.scale),
+            .right = bounds.x2,
+            .bottom = bounds.y2,
             .hovered = c.lv_obj_has_state(obj, c.LV_STATE_HOVERED),
             .pressed = c.lv_obj_has_state(obj, c.LV_STATE_PRESSED),
             .focused = c.lv_obj_has_state(obj, c.LV_STATE_FOCUSED),
@@ -759,7 +766,7 @@ pub const Draw = struct {
             var device = c.lv_indev_get_next(null); // Each window has one.
             while (c.lv_indev_get_display(device) != c.lv_obj_get_display(obj)) device = c.lv_indev_get_next(device);
             c.lv_indev_get_point(device, &at);
-            self.pointer = .{ .x = at.x - bounds.x1, .y = at.y - bounds.y1 };
+            self.pointer = .{ .x = @divFloor(at.x - bounds.x1, vid.scale), .y = @divFloor(at.y - bounds.y1, vid.scale) };
         }
         if (c.lv_obj_check_type(obj, &c.lv_slider_class)) {
             const low: f32 = @floatFromInt(c.lv_slider_get_min_value(obj));
@@ -776,7 +783,12 @@ pub const Draw = struct {
         _ = c.lv_obj_event_base(null, self.event);
     }
     fn area(self: *const Draw, left: i32, top: i32, w: i32, h: i32) c.lv_area_t {
-        return .{ .x1 = self.x + left, .y1 = self.y + top, .x2 = self.x + left + w - 1, .y2 = self.y + top + h - 1 };
+        return .{
+            .x1 = self.x + px(left),
+            .y1 = self.y + px(top),
+            .x2 = if (left + w == self.width) self.right else self.x + px(left + w) - 1,
+            .y2 = if (top + h == self.height) self.bottom else self.y + px(top + h) - 1,
+        };
     }
     pub fn fill(self: *const Draw, left: i32, top: i32, w: i32, h: i32, color: Color) void {
         self.box(left, top, w, h, .{ .background = color });
@@ -784,7 +796,7 @@ pub const Draw = struct {
     // A rectangle with a look: background, gradient, image, border, bevel, shadow and radius.
     pub fn box(self: *const Draw, left: i32, top: i32, w: i32, h: i32, look: Look) void {
         if (w <= 0 or h <= 0) return;
-        var out = Box{ .radius = look.radius orelse 0, .alpha = self.opacity };
+        var out = Box{ .radius = px(look.radius orelse 0), .alpha = self.opacity };
         out.opacity = look.background_opacity orelse if (look.background != null or look.gradient != null) 255 else 0;
         if (look.background) |v| out.color = self.skin().hex(v);
         if (look.gradient) |v| {
@@ -796,17 +808,17 @@ pub const Draw = struct {
             out.tile = @intFromBool(v.tile);
         }
         if (look.border) |v| {
-            out.border = v.width;
+            out.border = px(v.width);
             out.border_color = self.skin().hex(v.color);
             out.border_sides = sides(v);
         }
         if (look.shadow) |v| {
             out.shadow_color = self.skin().hex(v.color);
             out.shadow_opacity = v.opacity;
-            out.blur = v.blur;
-            out.spread = v.spread;
-            out.shadow_x = v.x;
-            out.shadow_y = v.y;
+            out.blur = px(v.blur);
+            out.spread = px(v.spread);
+            out.shadow_x = px(v.x);
+            out.shadow_y = px(v.y);
         }
         const where = self.area(left, top, w, h);
         vid_draw_box(self.layer, &where, &out);
@@ -828,13 +840,13 @@ pub const Draw = struct {
         }
     }
     pub fn line(self: *const Draw, x1: i32, y1: i32, x2: i32, y2: i32, color: Color, thick: i32) void {
-        vid_draw_line(self.layer, self.x + x1, self.y + y1, self.x + x2, self.y + y2, self.skin().hex(color), thick, self.opacity);
+        vid_draw_line(self.layer, self.x + px(x1), self.y + px(y1), self.x + px(x2), self.y + px(y2), self.skin().hex(color), px(thick), self.opacity);
     }
     pub fn triangle(self: *const Draw, points: [3][2]i32, color: Color) void {
         var at: [6]c_int = undefined;
         for (points, 0..) |point, i| {
-            at[2 * i] = self.x + point[0];
-            at[2 * i + 1] = self.y + point[1];
+            at[2 * i] = self.x + px(point[0]);
+            at[2 * i + 1] = self.y + px(point[1]);
         }
         vid_draw_triangle(self.layer, &at, self.skin().hex(color), self.opacity);
     }
@@ -842,7 +854,9 @@ pub const Draw = struct {
     pub fn text(self: *const Draw, left: i32, top: i32, words: [:0]const u8, look: Look) void {
         const font = self.fontOf(look);
         const color = if (look.color) |v| self.skin().hex(v) else c.lv_obj_get_style_text_color(self.obj, 0);
-        const where = self.area(left, top, 4096, c.lv_font_get_line_height(font) + 2);
+        const x = self.x + px(left);
+        const y = self.y + px(top);
+        const where = c.lv_area_t{ .x1 = x, .y1 = y, .x2 = x + px(4096), .y2 = y + c.lv_font_get_line_height(font) + 1 };
         vid_draw_text(self.layer, self.obj, words.ptr, font, &where, color, @divTrunc(@as(i32, look.text_opacity orelse 255) * self.opacity, 255), true, true);
     }
     fn fontOf(self: *const Draw, look: Look) *const c.lv_font_t {
@@ -854,7 +868,7 @@ pub const Draw = struct {
     pub fn textWidth(self: *const Draw, words: [:0]const u8, look: Look) i32 {
         var size: c.lv_point_t = undefined;
         c.lv_text_get_size(&size, words.ptr, self.fontOf(look), c.lv_obj_get_style_text_letter_space(self.obj, 0), 0, c.LV_COORD_MAX, c.LV_TEXT_FLAG_EXPAND);
-        return size.x;
+        return @divTrunc(size.x + vid.scale - 1, vid.scale);
     }
     // The text of a label, such as a heading, for painters that replace it.
     pub fn caption(self: *const Draw) [:0]const u8 {

@@ -22,7 +22,7 @@ A sales dashboard that looks and moves like [shadcn/ui](https://ui.shadcn.com), 
 
 ## Limits
 
-The data is made up, and nothing is saved when you quit. Text looks soft on Retina screens, like the rest of VID.
+The data is made up, and nothing is saved when you quit.
 
 ## Fonts
 

@@ -7,6 +7,10 @@ const rx = @import("signals.zig");
 const themes = @import("theme.zig");
 const motion = @import("motion.zig");
 const c = layout.c;
+const vid = @import("vid.zig");
+const px = vid.px;
+
+extern fn vid_screen_scale() c_int;
 
 pub var testing = false;
 pub var newest: ?*View = null;
@@ -14,7 +18,7 @@ var main: *View = undefined;
 var menu_event: u32 = 0;
 var wake_event: u32 = 0;
 // Drawing is synchronous, so windows share a buffer. Large ones draw in strips.
-var pixels: [640 * 570 * 4]u8 align(64) = undefined;
+var pixels: [1280 * 1140 * 4]u8 align(64) = undefined;
 
 pub const Options = struct {
     title: [:0]const u8,
@@ -56,14 +60,14 @@ pub const View = struct {
         self.width = w;
         self.height = h;
         if (self.texture) |old| c.SDL_DestroyTexture(old);
-        self.texture = c.SDL_CreateTexture(self.renderer, c.SDL_PIXELFORMAT_RGB888, c.SDL_TEXTUREACCESS_STREAMING, w, h) orelse @panic("Texture");
-        c.lv_display_set_resolution(self.display, w, h);
+        self.texture = c.SDL_CreateTexture(self.renderer, c.SDL_PIXELFORMAT_RGB888, c.SDL_TEXTUREACCESS_STREAMING, px(w), px(h)) orelse @panic("Texture");
+        c.lv_display_set_resolution(self.display, px(w), px(h));
         c.lv_obj_invalidate(self.ui.screen);
         self.dirty = true;
     }
-    // Put the pointer somewhere, as moving the mouse would.
+    // Put the pointer somewhere, in points, as moving the mouse would.
     pub fn point_at(self: *View, at: c.lv_point_t, down: bool) void {
-        self.mouse = at;
+        self.mouse = .{ .x = px(at.x), .y = px(at.y) };
         self.down = down;
         c.lv_indev_read(self.device);
         ui.pointerMoved(self.ui.screen, &self.mouse);
@@ -100,6 +104,9 @@ pub fn start(theme: *const themes.Theme) !void {
     if (c.SDL_Init(c.SDL_INIT_VIDEO) != 0) return error.SDLInit;
     menu_event = c.SDL_RegisterEvents(2);
     wake_event = menu_event + 1;
+    _ = c.SDL_SetHint("SDL_RENDER_SCALE_QUALITY", "linear"); // For ordinary screens beside a Retina one.
+    vid.scale = if (std.posix.getenv("VID_SCALE")) |s| try std.fmt.parseInt(i32, s, 10) else if (testing) 1 else vid_screen_scale();
+    if (vid.scale != 1 and vid.scale != 2) return error.ScaleMustBe1Or2;
     c.SDL_StartTextInput();
     c.lv_init();
     motion.start(testing);
@@ -116,13 +123,13 @@ pub fn stop() void {
 // `build` declares the content. The first window opened is the main one.
 pub fn create(opts: Options, kind: [:0]const u8, build: anytype) !*View {
     const initial = opts.height orelse 570;
-    const window = c.SDL_CreateWindow(opts.title, c.SDL_WINDOWPOS_CENTERED, c.SDL_WINDOWPOS_CENTERED, opts.width, initial, c.SDL_WINDOW_HIDDEN | c.SDL_WINDOW_RESIZABLE) orelse return error.Window;
+    const window = c.SDL_CreateWindow(opts.title, c.SDL_WINDOWPOS_CENTERED, c.SDL_WINDOWPOS_CENTERED, opts.width, initial, c.SDL_WINDOW_HIDDEN | c.SDL_WINDOW_RESIZABLE | c.SDL_WINDOW_ALLOW_HIGHDPI) orelse return error.Window;
     errdefer c.SDL_DestroyWindow(window);
     const renderer = c.SDL_CreateRenderer(window, -1, 0) orelse return error.Renderer;
     errdefer c.SDL_DestroyRenderer(renderer);
     _ = c.SDL_RenderSetVSync(renderer, 0);
     const self = try std.heap.c_allocator.create(View);
-    const display = c.lv_display_create(opts.width, initial).?;
+    const display = c.lv_display_create(px(opts.width), px(initial)).?;
     const device = c.lv_indev_create().?;
     self.* = .{ .kind = kind, .older = newest, .window = window, .renderer = renderer, .display = display, .device = device, .width = opts.width, .height = initial };
     if (newest == null) main = self;
@@ -258,7 +265,7 @@ fn dispatch(event: c.SDL_Event) bool {
         c.SDL_WINDOWEVENT => switch (event.window.event) {
             c.SDL_WINDOWEVENT_CLOSE => view.ui.closing = true,
             c.SDL_WINDOWEVENT_FOCUS_GAINED => layout.active = &view.ui,
-            c.SDL_WINDOWEVENT_EXPOSED => view.dirty = true,
+            c.SDL_WINDOWEVENT_EXPOSED, c.SDL_WINDOWEVENT_DISPLAY_CHANGED => view.dirty = true,
             c.SDL_WINDOWEVENT_LEAVE => if (!view.down) {
                 view.mouse = .{ .x = -1, .y = -1 };
                 c.lv_indev_read(view.device);
@@ -267,16 +274,16 @@ fn dispatch(event: c.SDL_Event) bool {
         },
         c.SDL_MOUSEBUTTONDOWN, c.SDL_MOUSEBUTTONUP => if (event.button.button == c.SDL_BUTTON_LEFT) {
             layout.active = &view.ui;
-            view.mouse = .{ .x = event.button.x, .y = event.button.y };
+            view.mouse = .{ .x = px(event.button.x), .y = px(event.button.y) };
             view.down = event.type == c.SDL_MOUSEBUTTONDOWN;
             c.lv_indev_read(view.device);
         },
         c.SDL_MOUSEMOTION => {
-            view.mouse = .{ .x = event.motion.x, .y = event.motion.y };
+            view.mouse = .{ .x = px(event.motion.x), .y = px(event.motion.y) };
             c.lv_indev_read(view.device); // Also finds what is under the pointer.
             ui.pointerMoved(view.ui.screen, &view.mouse);
         },
-        c.SDL_MOUSEWHEEL => scroll(view, event.wheel.y * 40),
+        c.SDL_MOUSEWHEEL => scroll(view, px(event.wheel.y * 40)),
         c.SDL_TEXTINPUT => {
             layout.active = &view.ui;
             for (event.text.text) |ch| {
@@ -337,10 +344,10 @@ pub fn freeze(variable: [:0]const u8) !void {
     if (path.len == 0) return;
     const self = newest.?;
     self.present();
-    const surface = c.SDL_CreateRGBSurfaceWithFormat(0, self.width, self.height, 32, c.SDL_PIXELFORMAT_ARGB8888) orelse return error.Snapshot;
+    const surface = c.SDL_CreateRGBSurfaceWithFormat(0, px(self.width), px(self.height), 32, c.SDL_PIXELFORMAT_ARGB8888) orelse return error.Snapshot;
     defer c.SDL_FreeSurface(surface);
     // A texture target holds any size, whatever the hidden window reports.
-    const target = c.SDL_CreateTexture(self.renderer, c.SDL_PIXELFORMAT_ARGB8888, c.SDL_TEXTUREACCESS_TARGET, self.width, self.height) orelse return error.Snapshot;
+    const target = c.SDL_CreateTexture(self.renderer, c.SDL_PIXELFORMAT_ARGB8888, c.SDL_TEXTUREACCESS_TARGET, px(self.width), px(self.height)) orelse return error.Snapshot;
     defer c.SDL_DestroyTexture(target);
     _ = c.SDL_SetRenderTarget(self.renderer, target);
     defer _ = c.SDL_SetRenderTarget(self.renderer, null);

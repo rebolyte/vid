@@ -86,8 +86,9 @@ pub fn pose(f: anytype) void {
             const at: Pose = layout.call(self.f);
             const opacity: u8 = @intFromFloat(@round(std.math.clamp(at.opacity, 0, 1) * 255));
             layout.setHidden(self.obj, opacity == 0);
-            const x: i32 = @intFromFloat(@round(at.x));
-            const y: i32 = @intFromFloat(@round(at.y));
+            const scale: f32 = @floatFromInt(vid.scale);
+            const x: i32 = @intFromFloat(@round(at.x * scale));
+            const y: i32 = @intFromFloat(@round(at.y * scale));
             if (c.lv_obj_get_style_translate_x(self.obj, 0) != x) c.lv_obj_set_style_translate_x(self.obj, x, 0);
             if (c.lv_obj_get_style_translate_y(self.obj, 0) != y) c.lv_obj_set_style_translate_y(self.obj, y, 0);
             if (c.lv_obj_get_style_opa(self.obj, 0) != opacity) c.lv_obj_set_style_opa(self.obj, opacity, 0);

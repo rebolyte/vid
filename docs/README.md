@@ -94,4 +94,4 @@ VID is a prototype, and its API will change.
 - **Text input:** one line of printable ASCII, up to 255 characters. You can paste, but not select or copy.
 - **Keyboard:** Tab moves between inputs. Buttons, tabs and sliders need a pointer.
 - **Accessibility:** controls are drawn by VID, so screen readers can't see them.
-- **Appearance:** no high-resolution rendering, so text looks soft on Retina screens.
+- **Screens:** windows draw for the sharpest screen connected when the app starts. If you plug in a Retina screen later, restart the app to make it sharp there.

@@ -9,6 +9,7 @@ const themes = @import("theme.zig");
 pub const c = vid.c;
 pub const rx = @import("signals.zig");
 pub const Obj = *c.lv_obj_t;
+const px = vid.px;
 
 // --- Ownership
 
@@ -133,8 +134,8 @@ pub fn react(f: anytype) void {
 pub const Layout = struct {
     gap: ?i32 = null, // Otherwise decided by the theme.
     pad: ?i32 = null,
-    width: ?i32 = null, // Pixels. Otherwise decided by the parent.
-    height: ?i32 = null, // Pixels. Otherwise fits the content.
+    width: ?i32 = null, // Points. Otherwise decided by the parent.
+    height: ?i32 = null, // Points. Otherwise fits the content.
     grow: ?u8 = null, // Share of the parent's spare space.
     place: ?Place = null, // Across the flow. Columns stretch and rows center by default.
     pack: Pack = .start, // Along the flow.
@@ -196,8 +197,8 @@ pub fn end() void {
     depth -= 1;
 }
 // Size the next element only, like VID's `at` and `pad`.
-pub fn width(pixels: i32) void {
-    wanted.width = pixels;
+pub fn width(points: i32) void {
+    wanted.width = px(points);
 }
 pub fn grow(share: u8) void {
     wanted.grow = share;
@@ -214,7 +215,7 @@ pub fn spacer() void {
     c.lv_obj_set_height(obj, 1);
 }
 
-// A container that floats over its siblings, `inset` pixels from the edge of
+// A container that floats over its siblings, `inset` points from the edge of
 // the open container. `fill` covers it, and keeps clicks from what is below.
 pub const Spot = enum { fill, center, top, bottom, left, right, top_left, top_right, bottom_left, bottom_right };
 pub fn float(spot: Spot, inset: i32, opts: Layout) void {
@@ -240,7 +241,7 @@ pub fn float(spot: Spot, inset: i32, opts: Layout) void {
         .top_right => c.LV_ALIGN_TOP_RIGHT,
         .bottom_left => c.LV_ALIGN_BOTTOM_LEFT,
         .bottom_right => c.LV_ALIGN_BOTTOM_RIGHT,
-    }, x, y);
+    }, px(x), px(y));
     if (spot == .fill) c.lv_obj_set_size(obj, c.lv_pct(100), c.lv_pct(100));
 }
 
@@ -297,11 +298,11 @@ pub fn attach(obj: Obj, natural: Natural) bool {
 }
 pub fn open(kind: Kind, columns: usize, opts: Layout) Obj {
     const obj = box();
-    c.lv_obj_set_height(obj, opts.height orelse c.LV_SIZE_CONTENT);
+    c.lv_obj_set_height(obj, if (opts.height) |h| px(h) else c.LV_SIZE_CONTENT);
     if (opts.width) |w| width(w);
     if (opts.grow) |share| grow(share);
     const bounded = attach(obj, .fill);
-    if (opts.height) |h| c.lv_obj_set_height(obj, h);
+    if (opts.height) |h| c.lv_obj_set_height(obj, px(h));
     arrange(obj, kind, opts);
     push(.{ .obj = obj, .kind = kind, .columns = @max(1, columns), .bounded = bounded, .stretch = switch (kind) {
         .row => opts.place == .stretch,
@@ -322,10 +323,10 @@ fn arrange(obj: Obj, kind: Kind, opts: Layout) void {
     themes.apply(obj, look, .container);
     if (opts.style orelse if (custom) |own| own.element else null) |element| if (element != .container) themes.apply(obj, look, element);
     if (custom) |own| themes.applyCustom(obj, look, own);
-    if (opts.pad) |pad| c.lv_obj_set_style_pad_all(obj, pad, 0);
-    if (opts.gap) |gap| c.lv_obj_set_style_pad_gap(obj, gap, 0);
+    if (opts.pad) |pad| c.lv_obj_set_style_pad_all(obj, px(pad), 0);
+    if (opts.gap) |gap| c.lv_obj_set_style_pad_gap(obj, px(gap), 0);
     if (opts.background) |color| themes.background(obj, look, color);
-    if (opts.radius) |radius| c.lv_obj_set_style_radius(obj, radius, 0);
+    if (opts.radius) |radius| c.lv_obj_set_style_radius(obj, px(radius), 0);
     if (opts.scroll or opts.follow) scrollable(obj);
     if (opts.spill) themes.allowOverhang(obj);
     if (opts.follow) follow(obj);
@@ -576,7 +577,7 @@ const Follower = struct {
 
     fn scrolled(e: ?*c.lv_event_t) callconv(.c) void {
         const self: *Follower = @ptrCast(@alignCast(c.lv_event_get_user_data(e).?));
-        self.pinned = c.lv_obj_get_scroll_bottom(self.obj) <= 4;
+        self.pinned = c.lv_obj_get_scroll_bottom(self.obj) <= px(4);
     }
     fn dispose(self: *Follower) void {
         var link = &followers;
@@ -625,7 +626,7 @@ pub const Window = struct {
         c.lv_obj_set_width(self.root, c.lv_pct(100));
         return saved;
     }
-    // Returns the height that fits the content, then fills the window.
+    // Returns the height in points that fits the content, then fills the window.
     pub fn finish(self: *Window, saved: Saved) i32 {
         end();
         if (depth != saved.depth + 1) @panic("A view must end every row, column, grid and group it opens");
@@ -633,7 +634,7 @@ pub const Window = struct {
         c.lv_obj_update_layout(self.root);
         const fitted = c.lv_obj_get_height(self.root);
         c.lv_obj_set_height(self.root, c.lv_pct(100));
-        return fitted;
+        return @divTrunc(fitted + vid.scale - 1, vid.scale);
     }
     pub fn dispose(self: *Window) void {
         self.scope.dispose(self.screen);

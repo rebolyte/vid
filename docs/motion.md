@@ -45,11 +45,11 @@ fn risen() ui.Pose {
 }
 ```
 
-`x` and `y` are pixels from its normal place, and the layout around it stays put. At zero opacity the container is gone: it takes no space and can't be clicked. That lets the same function bring a dialog in and take it away.
+`x` and `y` are points from its normal place, and the layout around it stays put. At zero opacity the container is gone: it takes no space and can't be clicked. That lets the same function bring a dialog in and take it away.
 
 ## Float over other elements
 
-`ui.float` opens a container that sits on top of its siblings, a number of pixels from an edge of the open container:
+`ui.float` opens a container that sits on top of its siblings, a number of points from an edge of the open container:
 
 ```zig
 ui.float(.bottom_right, 20, .{ .width = 340, .style = .card });

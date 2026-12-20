@@ -50,7 +50,7 @@ fn clear() void {
 
 Change the next element with:
 
-- `ui.width(120)` for a fixed width in pixels.
+- `ui.width(120)` for a fixed width in points.
 - `ui.grow(2)` for a share of the spare space: width in a row, height in a column. An element with `grow(2)` gets twice as much as one with `grow(1)`.
 
 `ui.spacer()` takes up spare space, which pushes later elements to the far end. Text given a width or share of a row stays on one line and ends in dots. Use `ui.paragraph` to wrap instead.
@@ -65,7 +65,7 @@ All are optional, as in `.{ .gap = 8, .pad = 12 }`.
 | --- | --- | --- |
 | `gap` | Space between children | From the theme, usually 10 |
 | `pad` | Space inside the edges | From the theme. None without a `style` |
-| `width`, `height` | Fixed size in pixels | Set by the parent and content |
+| `width`, `height` | Fixed size in points, which are two pixels each on Retina screens | Set by the parent and content |
 | `grow` | Share of the parent's spare space | Rows share equally |
 | `place` | Position across the flow: `.stretch`, `.start`, `.center`, `.end` | `.center` in rows, `.stretch` in columns |
 | `pack` | Position along the flow: `.start`, `.center`, `.end`, `.between` | `.start` |
@@ -76,7 +76,7 @@ All are optional, as in `.{ .gap = 8, .pad = 12 }`.
 | `style` | A themed look: `.card`, `.page`, `.side` or `.bar` | None |
 | `background` | A [theme color](themes.md#colors) or `0xRRGGBB` | None |
 | `radius` | Rounding of the corners | From the theme |
-| `spill` | Let shadows and focus rings of children show up to 14 pixels outside it | `false` |
+| `spill` | Let shadows and focus rings of children show up to 14 points outside it | `false` |
 
 `place` and `pack` apply to rows and columns, not grids. To put something on top of other elements, use [`ui.float`](motion.md#float-over-other-elements).
 

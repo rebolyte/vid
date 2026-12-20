@@ -11,7 +11,7 @@ Where an element takes **content**, pass a string for fixed text, a pointer to t
 | `ui.heading(content)` | Large text. |
 | `ui.paragraph(content)` | Text in a row that takes the spare width and wraps. |
 | `ui.derived(caption, content)` | A caption with a value beside it. `ui.result` is the same element. |
-| `ui.panel(content)` | Longer text on a white box 154 pixels tall. |
+| `ui.panel(content)` | Longer text on a white box 154 points tall. |
 | `ui.swatch(function)` | A block of color. The function returns a `u32` such as `0x2080c0`. |
 
 Call `ui.color(ui.colors.accent)` first to color the next text. It takes [theme colors](themes.md#colors) or `0xRRGGBB`.

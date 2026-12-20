@@ -7,6 +7,13 @@ pub const c = @cImport({
     @cInclude("SDL.h");
 });
 const Obj = *c.lv_obj_t;
+
+// Apps measure in points. LVGL measures in pixels, and Retina screens have two
+// to a point. Set once, before the first window opens.
+pub var scale: i32 = 1;
+pub fn px(points: i32) i32 {
+    return points * scale;
+}
 pub const Mode = enum { full, diff, subscribed };
 pub var mode: Mode = .subscribed;
 pub var visits: usize = 0;
