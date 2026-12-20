@@ -1,0 +1,37 @@
+{
+    "name": "vid",
+    "version": "1.0.0",
+    "main": "index.ts",
+    "types": "index.ts",
+    "perry": {
+        "nativeLibrary": {
+            "abiVersion": "0.5",
+            "functions": [
+                {
+                    "name": "js_vid_layout",
+                    "params": [
+                        "f64"
+                    ],
+                    "returns": "f64"
+                }
+            ],
+            "targets": {
+                "macos": {
+                    "prebuilt": "./libvid.a",
+                    "frameworks": [
+                        "QuartzCore",
+                        "Cocoa",
+                        "IOKit",
+                        "CoreVideo",
+                        "OpenGL",
+                        "CoreFoundation",
+                        "CoreGraphics"
+                    ],
+                    "libs": [
+                        "sqlite3"
+                    ]
+                }
+            }
+        }
+    }
+}

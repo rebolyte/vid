@@ -1,0 +1,24 @@
+# Build outputs and downloaded toolchains and dependencies
+.build/
+.zig-cache/
+zig-out/
+*.o
+*.a
+
+# Packages and caches
+node_modules/
+__pycache__/
+
+# Local data and logs
+*.log
+*.sqlite
+*.sqlite-*
+.env
+.env.*
+
+# macOS and editors
+.DS_Store
+*.dSYM/
+.idea/
+.vscode/
+*.swp
