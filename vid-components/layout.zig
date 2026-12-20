@@ -71,6 +71,7 @@ pub fn callable(comptime F: type) bool {
     return switch (@typeInfo(F)) {
         .@"fn" => true,
         .@"struct" => @hasDecl(F, "call"),
+        .pointer => |to| @typeInfo(to.child) == .@"fn",
         else => false,
     };
 }
@@ -144,6 +145,7 @@ pub const Layout = struct {
     radius: ?i32 = null,
     follow: bool = false, // Scroll, staying at the bottom as content is added.
     visible: ?*rx.Signal(bool) = null, // Takes no space while false.
+    spill: bool = false, // Let shadows and focus rings of children show outside it.
 };
 pub const Place = enum { stretch, start, center, end };
 pub const Pack = enum { start, center, end, between };
@@ -210,6 +212,36 @@ pub fn spacer() void {
     grow(1);
     _ = attach(obj, .hug);
     c.lv_obj_set_height(obj, 1);
+}
+
+// A container that floats over its siblings, `inset` pixels from the edge of
+// the open container. `fill` covers it, and keeps clicks from what is below.
+pub const Spot = enum { fill, center, top, bottom, left, right, top_left, top_right, bottom_left, bottom_right };
+pub fn float(spot: Spot, inset: i32, opts: Layout) void {
+    const obj = open(.column, 1, opts);
+    c.lv_obj_add_flag(obj, c.LV_OBJ_FLAG_FLOATING);
+    const x: i32 = switch (spot) {
+        .left, .top_left, .bottom_left => inset,
+        .right, .top_right, .bottom_right => -inset,
+        else => 0,
+    };
+    const y: i32 = switch (spot) {
+        .top, .top_left, .top_right => inset,
+        .bottom, .bottom_left, .bottom_right => -inset,
+        else => 0,
+    };
+    c.lv_obj_align(obj, switch (spot) {
+        .fill, .center => c.LV_ALIGN_CENTER,
+        .top => c.LV_ALIGN_TOP_MID,
+        .bottom => c.LV_ALIGN_BOTTOM_MID,
+        .left => c.LV_ALIGN_LEFT_MID,
+        .right => c.LV_ALIGN_RIGHT_MID,
+        .top_left => c.LV_ALIGN_TOP_LEFT,
+        .top_right => c.LV_ALIGN_TOP_RIGHT,
+        .bottom_left => c.LV_ALIGN_BOTTOM_LEFT,
+        .bottom_right => c.LV_ALIGN_BOTTOM_RIGHT,
+    }, x, y);
+    if (spot == .fill) c.lv_obj_set_size(obj, c.lv_pct(100), c.lv_pct(100));
 }
 
 // Use another theme inside this container. It looks like a small window.
@@ -295,6 +327,7 @@ fn arrange(obj: Obj, kind: Kind, opts: Layout) void {
     if (opts.background) |color| themes.background(obj, look, color);
     if (opts.radius) |radius| c.lv_obj_set_style_radius(obj, radius, 0);
     if (opts.scroll or opts.follow) scrollable(obj);
+    if (opts.spill) themes.allowOverhang(obj);
     if (opts.follow) follow(obj);
     if (opts.visible) |signal| {
         const Visibility = struct {

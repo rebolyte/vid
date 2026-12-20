@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd .build
-apps=(todo temperature bill words colors clipboard notes system contacts compression http stopwatch database chat themes)
+apps=(todo temperature bill words colors clipboard notes system contacts compression http stopwatch database chat themes shadcn)
 if (( $# )); then apps=("$@"); fi
 for name in "${apps[@]}"; do
     [[ $name =~ ^[a-z]+$ && -f ../examples/$name/app.zig ]] || { echo "Unknown example $name"; exit 1; }
@@ -19,6 +19,7 @@ for name in "${apps[@]}"; do
     case "$name" in
         http) link+=(-lcurl) ;;
         chat) ../examples/chat/deps.sh; link+=(zmq/src/.libs/libzmq.a -lc++) ;;
+        shadcn) ../examples/shadcn/deps.sh; cp fonts/*.ttf "$out/" ;;
         compression) link+=(-lz) ;;
         contacts|database) link+=(-lsqlite3) ;;
     esac

@@ -4,6 +4,7 @@
 const std = @import("std");
 const vid = @import("vid.zig");
 const rx = @import("signals.zig");
+const motion = @import("motion.zig");
 const c = vid.c;
 const Obj = *c.lv_obj_t;
 const alloc = std.heap.c_allocator;
@@ -15,6 +16,7 @@ const Box = extern struct {
     opacity: i32 = 0,
     color: c.lv_color_t = .{},
     gradient: c.lv_color_t = .{},
+    alpha: i32 = 255, // Of everything, for elements that are fading.
     gradient_dir: i32 = c.LV_GRAD_DIR_NONE,
     image: ?*const anyopaque = null,
     tile: i32 = 0,
@@ -30,10 +32,10 @@ const Box = extern struct {
 };
 extern fn lv_event_get_layer(e: ?*c.lv_event_t) ?*anyopaque;
 extern fn vid_draw_box(layer: ?*anyopaque, area: *const c.lv_area_t, box: *const Box) void;
-extern fn vid_draw_line(layer: ?*anyopaque, x1: c_int, y1: c_int, x2: c_int, y2: c_int, color: c.lv_color_t, width: c_int) void;
-extern fn vid_draw_triangle(layer: ?*anyopaque, points: *const [6]c_int, color: c.lv_color_t) void;
+extern fn vid_draw_line(layer: ?*anyopaque, x1: c_int, y1: c_int, x2: c_int, y2: c_int, color: c.lv_color_t, width: c_int, opacity: c_int) void;
+extern fn vid_draw_triangle(layer: ?*anyopaque, points: *const [6]c_int, color: c.lv_color_t, opacity: c_int) void;
 extern fn vid_draw_text(layer: ?*anyopaque, obj: Obj, text: [*:0]const u8, font: ?*const c.lv_font_t, area: *const c.lv_area_t, color: c.lv_color_t, opacity: c_int, one_line: bool, left: bool) void;
-extern fn vid_font(data: *const anyopaque, len: usize, size: c_int, fallback: *const c.lv_font_t) ?*c.lv_font_t;
+extern fn vid_font(data: *const anyopaque, len: usize, size: c_int, lower: c_int, fallback: *const c.lv_font_t) ?*c.lv_font_t;
 extern fn vid_image(pixels: [*]u8, width: c_int, height: c_int) *const anyopaque;
 
 // --- Colors
@@ -80,8 +82,10 @@ pub fn tint(n: usize) Color {
 
 // --- Looks
 
-// A typeface: one of `fonts`, a TrueType file, or embedded file contents.
-pub const Font = struct { file: ?[:0]const u8 = null, data: ?[]const u8 = null };
+// A typeface: one of `fonts`, a TrueType file, or embedded file contents. The
+// fallback supplies characters it doesn't have, such as icons. `lower` moves
+// characters down by a share of their size, to line icons up with text.
+pub const Font = struct { file: ?[:0]const u8 = null, data: ?[]const u8 = null, fallback: ?*const Font = null, lower: f32 = 0 };
 const mac = "/System/Library/Fonts/";
 pub const fonts = struct {
     pub const montserrat = Font{}; // Built in, at 14, 16 and 24 pixels.
@@ -365,7 +369,20 @@ pub const Skin = struct {
             for (layers) |layer| self.write(sheet, &face, @field(layer, @tagName(element)));
             self.faces[@intFromEnum(element)] = face;
         }
+        slim(&self.sheets[@intFromEnum(Element.cursor)][0]);
         for (self.customs.keys(), self.customs.values()) |custom, sheet| self.compileCustom(custom, sheet);
+    }
+    // LVGL's cursor covers a whole letter. Draw a narrow one as a left edge.
+    fn slim(s: *c.lv_style_t) void {
+        var wide: c.lv_style_value_t = undefined;
+        var color: c.lv_style_value_t = undefined;
+        if (c.lv_style_get_prop(s, c.LV_STYLE_WIDTH, &wide) != c.LV_STYLE_RES_FOUND or wide.num > 3) return;
+        if (c.lv_style_get_prop(s, c.LV_STYLE_BG_COLOR, &color) != c.LV_STYLE_RES_FOUND) return;
+        c.lv_style_set_bg_opa(s, 0);
+        c.lv_style_set_border_side(s, c.LV_BORDER_SIDE_LEFT);
+        c.lv_style_set_border_width(s, wide.num);
+        c.lv_style_set_border_color(s, color.color);
+        c.lv_style_set_pad_all(s, -wide.num); // Keeps the edge on the letter.
     }
     fn compileCustom(self: *Skin, custom: *const Custom, sheet: *Sheet) void {
         for (sheet) |*s| c.lv_style_reset(s);
@@ -518,7 +535,9 @@ fn typeface(face: Face) *const c.lv_font_t {
         std.debug.print("Can't open font {s}: {s}\n", .{ face.font.file.?, @errorName(err) });
         return built_in;
     };
-    const font = vid_font(data.ptr, data.len, face.size, built_in) orelse {
+    const fallback = if (face.font.fallback) |other| typeface(.{ .font = other.*, .size = face.size }) else built_in;
+    const lower: c_int = @intFromFloat(@round(face.font.lower * @as(f32, @floatFromInt(face.size))));
+    const font = vid_font(data.ptr, data.len, face.size, lower, fallback) orelse {
         std.debug.print("Not a TrueType font: {s}\n", .{face.font.file orelse "embedded data"});
         return built_in;
     };
@@ -573,22 +592,13 @@ pub fn currentTheme() *const Theme {
 }
 // Change the look of every open window. Also applies edits to a theme in a variable.
 pub fn useTheme(theme: *const Theme) void {
-    finishFades(); // Or they would end on the old theme's colors.
+    motion.finish(); // Or they would end on the old theme's colors.
     main.theme = theme;
     main.compile();
     if (scoped.get(theme)) |skin| skin.compile();
     vid_dark_windows(isDark(theme));
     c.lv_obj_report_style_change(null);
     current.set(theme);
-}
-pub fn fading() bool {
-    return c.lv_anim_count_running() != 0;
-}
-pub fn finishFades() void {
-    while (fading()) {
-        c.lv_tick_inc(1000);
-        c.lv_anim_refr_now();
-    }
 }
 pub fn skinFor(theme: *const Theme) *Skin {
     const slot = scoped.getOrPut(alloc, theme) catch @panic("Out of memory");
@@ -652,7 +662,7 @@ fn fitLine(obj: Obj) void {
     if (c.lv_obj_get_style_height(obj, 0) != height) c.lv_obj_set_height(obj, height);
 }
 
-// Let children, such as a slider's knob, stick out of a container a little.
+// Let children, such as a slider's knob or a shadow, stick out of a container a little.
 const overhang = 14;
 pub fn allowOverhang(obj: Obj) void {
     c.lv_obj_add_flag(obj, c.LV_OBJ_FLAG_OVERFLOW_VISIBLE);
@@ -717,6 +727,8 @@ pub const Draw = struct {
     focused: bool,
     checked: bool,
     value: f32 = 0, // A slider's position, from 0 to 1.
+    pointer: ?c.lv_point_t = null, // While over the element. Moves redraw `ui.paint` only.
+    opacity: i32,
     x: i32,
     y: i32,
     obj: Obj,
@@ -724,7 +736,7 @@ pub const Draw = struct {
     layer: ?*anyopaque,
     event: ?*c.lv_event_t,
 
-    fn init(e: ?*c.lv_event_t, obj: Obj, look: *Skin) Draw {
+    pub fn init(e: ?*c.lv_event_t, obj: Obj, look: *Skin) Draw {
         var bounds: c.lv_area_t = undefined;
         c.lv_obj_get_coords(obj, &bounds);
         var self = Draw{
@@ -740,7 +752,15 @@ pub const Draw = struct {
             .owner = look,
             .layer = lv_event_get_layer(e),
             .event = e,
+            .opacity = c.lv_obj_get_style_opa_recursive(obj, 0),
         };
+        if (self.hovered) {
+            var at: c.lv_point_t = undefined;
+            var device = c.lv_indev_get_next(null); // Each window has one.
+            while (c.lv_indev_get_display(device) != c.lv_obj_get_display(obj)) device = c.lv_indev_get_next(device);
+            c.lv_indev_get_point(device, &at);
+            self.pointer = .{ .x = at.x - bounds.x1, .y = at.y - bounds.y1 };
+        }
         if (c.lv_obj_check_type(obj, &c.lv_slider_class)) {
             const low: f32 = @floatFromInt(c.lv_slider_get_min_value(obj));
             const high: f32 = @floatFromInt(c.lv_slider_get_max_value(obj));
@@ -764,7 +784,7 @@ pub const Draw = struct {
     // A rectangle with a look: background, gradient, image, border, bevel, shadow and radius.
     pub fn box(self: *const Draw, left: i32, top: i32, w: i32, h: i32, look: Look) void {
         if (w <= 0 or h <= 0) return;
-        var out = Box{ .radius = look.radius orelse 0 };
+        var out = Box{ .radius = look.radius orelse 0, .alpha = self.opacity };
         out.opacity = look.background_opacity orelse if (look.background != null or look.gradient != null) 255 else 0;
         if (look.background) |v| out.color = self.skin().hex(v);
         if (look.gradient) |v| {
@@ -808,7 +828,7 @@ pub const Draw = struct {
         }
     }
     pub fn line(self: *const Draw, x1: i32, y1: i32, x2: i32, y2: i32, color: Color, thick: i32) void {
-        vid_draw_line(self.layer, self.x + x1, self.y + y1, self.x + x2, self.y + y2, self.skin().hex(color), thick);
+        vid_draw_line(self.layer, self.x + x1, self.y + y1, self.x + x2, self.y + y2, self.skin().hex(color), thick, self.opacity);
     }
     pub fn triangle(self: *const Draw, points: [3][2]i32, color: Color) void {
         var at: [6]c_int = undefined;
@@ -816,18 +836,25 @@ pub const Draw = struct {
             at[2 * i] = self.x + point[0];
             at[2 * i + 1] = self.y + point[1];
         }
-        vid_draw_triangle(self.layer, &at, self.skin().hex(color));
+        vid_draw_triangle(self.layer, &at, self.skin().hex(color), self.opacity);
     }
     // One line of text, in the element's font unless the look names another.
     pub fn text(self: *const Draw, left: i32, top: i32, words: [:0]const u8, look: Look) void {
-        const face = self.skin().faces[@intFromEnum(Element.window)];
-        const font = if (look.font == null and look.size == null)
-            c.lv_obj_get_style_text_font(self.obj, 0)
-        else
-            typeface(.{ .font = look.font orelse face.font, .size = look.size orelse face.size });
+        const font = self.fontOf(look);
         const color = if (look.color) |v| self.skin().hex(v) else c.lv_obj_get_style_text_color(self.obj, 0);
         const where = self.area(left, top, 4096, c.lv_font_get_line_height(font) + 2);
-        vid_draw_text(self.layer, self.obj, words.ptr, font, &where, color, look.text_opacity orelse 255, true, true);
+        vid_draw_text(self.layer, self.obj, words.ptr, font, &where, color, @divTrunc(@as(i32, look.text_opacity orelse 255) * self.opacity, 255), true, true);
+    }
+    fn fontOf(self: *const Draw, look: Look) *const c.lv_font_t {
+        const face = self.skin().faces[@intFromEnum(Element.window)];
+        if (look.font == null and look.size == null) return c.lv_obj_get_style_text_font(self.obj, 0).?;
+        return typeface(.{ .font = look.font orelse face.font, .size = look.size orelse face.size });
+    }
+    // How wide that text will be, for centering it.
+    pub fn textWidth(self: *const Draw, words: [:0]const u8, look: Look) i32 {
+        var size: c.lv_point_t = undefined;
+        c.lv_text_get_size(&size, words.ptr, self.fontOf(look), c.lv_obj_get_style_text_letter_space(self.obj, 0), 0, c.LV_COORD_MAX, c.LV_TEXT_FLAG_EXPAND);
+        return size.x;
     }
     // The text of a label, such as a heading, for painters that replace it.
     pub fn caption(self: *const Draw) [:0]const u8 {

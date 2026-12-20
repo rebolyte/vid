@@ -80,6 +80,8 @@ If work happens on another thread, leave out `running` and call `ui.wake()` from
 
 ## Custom elements
 
+For something you can draw with boxes, lines and text, use [`ui.paint`](motion.md#draw-it-yourself) instead.
+
 Wrap any LVGL widget using the building blocks in [layout.zig](../vid-components/layout.zig):
 
 ```zig

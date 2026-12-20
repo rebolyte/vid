@@ -5,6 +5,7 @@ const ui = @import("forms.zig");
 const window = @import("window.zig");
 const menus = @import("menu.zig");
 const themes = @import("theme.zig");
+const motion = @import("motion.zig");
 const c = ui.c;
 
 export fn main(argc: c_int, argv: [*][*:0]u8) c_int {
@@ -43,14 +44,12 @@ fn run() !void {
     const main_view = try window.create(opts, "main", build);
     if (window.testing) return check(main_view);
 
-    var last = c.SDL_GetTicks();
     while (true) {
+        const began = c.SDL_GetTicks();
         window.presentAll();
         const busy = @hasDecl(app, "running") and app.running();
-        if (!window.run(if (themes.fading()) 15 else if (busy) 50 else null)) return;
-        const now = c.SDL_GetTicks();
-        c.lv_tick_inc(now -% last);
-        last = now;
+        const spent: c_int = @intCast(@min(15, c.SDL_GetTicks() -% began));
+        if (!window.run(if (motion.moving()) 16 - spent else if (busy) 50 else null)) return;
         if (@hasDecl(app, "tick")) app.tick();
     }
 }

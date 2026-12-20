@@ -6,6 +6,7 @@ const window = @import("window.zig");
 const menus = @import("menu.zig");
 const collections = @import("collection.zig");
 const looks = @import("theme.zig");
+const motion = @import("motion.zig");
 pub const c = vid.c;
 pub const rx = @import("signals.zig");
 pub const signal = rx.signal;
@@ -24,6 +25,7 @@ pub const end = layout.end;
 pub const width = layout.width;
 pub const grow = layout.grow;
 pub const spacer = layout.spacer;
+pub const float = layout.float;
 pub const add = layout.add;
 pub const bind = layout.bind;
 pub const dynamic = layout.dynamic;
@@ -56,6 +58,10 @@ pub const styled = looks.styled;
 pub const themed = layout.themed;
 pub const useTheme = looks.useTheme;
 pub const currentTheme = looks.currentTheme;
+pub const ease = motion.ease;
+pub const pose = motion.pose;
+pub const Pose = motion.Pose;
+pub const now = motion.now;
 // This window's messages and errors, for apps that draw their own status bar.
 pub fn notice() *State {
     return &layout.active.notice;
@@ -317,7 +323,7 @@ fn Options(comptime E: type) type {
                     }
                 }.pick));
             }
-            react(bind(self, paint));
+            react(bind(self, Self.paint));
         }
         fn paint(self: *Self) void {
             const active = self.selected.get();
@@ -397,7 +403,7 @@ fn focus(next: *Input) void {
     highlight(next, true);
 }
 fn highlight(item: *Input, on: bool) void {
-    c.lv_obj_set_style_bg_opa(item.obj, if (on) 255 else 0, c.LV_PART_CURSOR);
+    c.lv_obj_set_style_opa(item.obj, if (on) 255 else 0, c.LV_PART_CURSOR);
     setState(item.obj, c.LV_STATE_FOCUSED, on);
 }
 fn textField(s: *State, limit: u32) *Input {
@@ -500,6 +506,71 @@ pub fn swatch(paint_: anytype) void {
     _ = layout.attach(obj, .fill);
     themedHeight(obj);
     react(bind(layout.keep(Swatch{ .obj = obj, .color = layout.hold(paint_) }), Swatch.paint));
+}
+
+// --- Painted elements
+
+// An element that draws itself: a component with `pub fn paint(self, draw)`. It
+// is drawn again when a signal it read while painting changes, and as the
+// pointer moves over it.
+pub const Size = struct { width: ?i32 = null, height: i32 };
+pub fn paint(component: anytype, size: Size) void {
+    canvas(layout.box(), component, size);
+}
+// The same, for something to click. Tests press it by its caption.
+pub fn paintButton(caption: []const u8, component: anytype, size: Size, action: anytype) void {
+    const obj = c.lv_button_create(layout.parent()).?;
+    c.lv_obj_remove_flag(obj, c.LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    const title = c.lv_label_create(obj).?;
+    c.lv_label_set_text(title, layout.dupe(caption).ptr);
+    layout.setHidden(title, true);
+    const button_ = layout.keep(Button(@TypeOf(action)){ .obj = obj, .action = layout.hold(action) });
+    _ = c.lv_obj_add_event_cb(obj, Button(@TypeOf(action)).clicked, c.LV_EVENT_CLICKED, button_);
+    canvas(obj, component, size);
+}
+const painted = c.LV_OBJ_FLAG_USER_2;
+fn canvas(obj: Obj, component: anytype, size: Size) void {
+    const Canvas = struct {
+        const Self = @This();
+        obj: Obj,
+        skin: *looks.Skin,
+        component: @TypeOf(component),
+        drawing: ?*c.lv_event_t = null,
+        effect: rx.Effect = .{ .method = run },
+
+        // Reads are noted while drawing. A change then asks for a new drawing.
+        fn run(effect: *rx.Effect) void {
+            const self: *Self = @fieldParentPtr("effect", effect);
+            const event = self.drawing orelse return c.lv_obj_invalidate(self.obj);
+            var draw = Draw.init(event, self.obj, self.skin);
+            self.component.paint(&draw);
+        }
+        fn happened(e: ?*c.lv_event_t) callconv(.c) void {
+            const self: *Self = @ptrCast(@alignCast(c.lv_event_get_user_data(e).?));
+            switch (c.lv_event_get_code(e)) {
+                c.LV_EVENT_DRAW_MAIN => {
+                    self.drawing = e;
+                    defer self.drawing = null;
+                    self.effect.run();
+                },
+                c.LV_EVENT_HOVER_OVER, c.LV_EVENT_HOVER_LEAVE, c.LV_EVENT_PRESSED, c.LV_EVENT_RELEASED, c.LV_EVENT_PRESS_LOST => c.lv_obj_invalidate(self.obj),
+                else => {},
+            }
+        }
+    };
+    if (size.width) |w| width(w);
+    _ = layout.attach(obj, .fill);
+    c.lv_obj_set_height(obj, size.height);
+    c.lv_obj_add_flag(obj, painted);
+    const self = layout.keep(Canvas{ .obj = obj, .skin = layout.skin(), .component = component });
+    _ = c.lv_obj_add_event_cb(obj, Canvas.happened, c.LV_EVENT_ALL, self);
+    self.effect.start();
+    layout.onDispose(&self.effect, rx.Effect.dispose);
+}
+// Used by window.zig, so painters can follow the pointer.
+pub fn pointerMoved(screen: Obj, at: *c.lv_point_t) void {
+    const obj = c.lv_indev_search_obj(screen, at) orelse return;
+    if (c.lv_obj_has_flag(obj, painted)) c.lv_obj_invalidate(obj);
 }
 
 // --- Collections
@@ -670,6 +741,13 @@ fn walk(obj: Obj, visitor: anytype) ?Obj {
 }
 
 // --- Tests drive the interface by what it shows
+
+// Let time pass, then run the app's `tick`.
+pub fn wait(ms: u32) void {
+    motion.skip(ms);
+    const app = @import("app.zig");
+    if (@hasDecl(app, "tick")) app.tick();
+}
 
 fn textOf(obj: Obj) ?[]const u8 {
     if (isA(obj, &c.lv_label_class)) return std.mem.span(c.lv_label_get_text(obj));

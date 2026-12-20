@@ -1,6 +1,6 @@
 # VID experiments
 
-These prototypes explore small native applications with a high-level UI API. The current library is VID. Read the [guide](docs/README.md), then try the [15 example apps](examples/README.md), including the latest [todo view](examples/todo/app.zig). See the [signal grid](vid-grid/app.zig) for update performance or the [shared counter view](vid-counter/app.zig) to compare two renderers with identical application code.
+These prototypes explore small native applications with a high-level UI API. The current library is VID. Read the [guide](docs/README.md), then try the [16 example apps](examples/README.md), including the latest [todo view](examples/todo/app.zig). See the [signal grid](vid-grid/app.zig) for update performance or the [shared counter view](vid-counter/app.zig) to compare two renderers with identical application code.
 
 ## Experiment index
 
@@ -45,10 +45,15 @@ Build one with `./examples/build.sh <name>` and launch `.build/examples/<name>/a
 | [Coffee shop database](examples/database/README.md) | Browse three tables in tabs, built from nested components. | SQLite | `database` |
 | [Local Chat](examples/chat/README.md) | Talk between copies of the app, with channels, menus and a settings window. | ZeroMQ | `chat` |
 | [Theme gallery](examples/themes/README.md) | Switch every element between seven looks, including one drawn by hand. | macOS fonts | `themes` |
+| [Dashboard](examples/shadcn/README.md) | Explore sales figures in the style of shadcn/ui, with animated charts, dialogs and dark mode. | Inter and Lucide fonts | `shadcn` |
 
 The [database viewer](examples/database/README.md) shows [rows, columns and grids](docs/layout.md) and [components](docs/components.md) working together. LVGL's flex and grid layouts do the positioning.
 
 The [theme gallery](examples/themes/README.md) shows the same window as the default look, dark mode, a terminal, a Bloomberg Terminal, Windows 95, REBOL and a pencil sketch. See [how to write a theme](docs/themes.md).
+
+[![The dashboard example in motion](examples/shadcn/dashboard.gif)](examples/shadcn/README.md)
+
+The [dashboard](examples/shadcn/README.md) goes further, with its own design and [animation](docs/motion.md).
 
 The todo app uses a [reactive collection](vid-components/collection.zig) for its task list, filtering, paging and saving. See [how to use one](docs/collections.md).
 

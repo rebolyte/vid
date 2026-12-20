@@ -134,6 +134,8 @@ Use one of `ui.fonts`, a TrueType file, or a font built into the app:
 
 `ui.fonts` has `andale_mono`, `arial`, `arial_bold`, `comic`, `comic_bold`, `courier`, `microsoft`, `monaco` and `tahoma_bold`, which come with macOS. The default, `montserrat`, is built in and only comes in 14, 16 and 24 pixels. If a file can't be opened, Montserrat is used and a message is printed.
 
+A `fallback` supplies characters a font doesn't have. With an icon font there, icons can go in any text or caption, and they win over private-use characters in the text font: `ui.Font{ .data = text, .fallback = &icons }`. If the icons sit too high, `.lower = 0.1` on their font moves them down by a tenth of their size.
+
 ## Add your own styles
 
 `ui.style` names a variation on an element, like `style` in VID. `ui.styled` uses it for the next element of that kind.
@@ -189,8 +191,11 @@ fn admit() void {}
 | `d.box(x, y, w, h, look)` | Draw a rectangle with a background, gradient, image, border, bevel, shadow or radius. |
 | `d.line(x1, y1, x2, y2, color, width)`, `d.triangle(points, color)` | Draw shapes. |
 | `d.text(x, y, words, look)` | Write one line. |
+| `d.textWidth(words, look)` | Measure it first, to center it. |
 | `d.caption()` | Read the text of the label being painted. |
 | `d.original()` | Draw the built-in look first. An input needs this to show its placeholder. |
+
+To draw one element rather than restyle all of a kind, see [Motion](motion.md#draw-it-yourself).
 
 Button captions and typed text are drawn on top afterwards. To hide the x in a checkbox you paint, set `.mark = .{ .text_opacity = 0 }`.
 

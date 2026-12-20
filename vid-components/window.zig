@@ -5,6 +5,7 @@ const ui = @import("forms.zig");
 const menus = @import("menu.zig");
 const rx = @import("signals.zig");
 const themes = @import("theme.zig");
+const motion = @import("motion.zig");
 const c = layout.c;
 
 pub var testing = false;
@@ -65,7 +66,7 @@ pub const View = struct {
         self.mouse = at;
         self.down = down;
         c.lv_indev_read(self.device);
-        self.mouse = at;
+        ui.pointerMoved(self.ui.screen, &self.mouse);
     }
     fn present(self: *View) void {
         self.ui.settle();
@@ -101,6 +102,7 @@ pub fn start(theme: *const themes.Theme) !void {
     wake_event = menu_event + 1;
     c.SDL_StartTextInput();
     c.lv_init();
+    motion.start(testing);
     themes.start(theme);
     c.SDL_AddEventWatch(watch, null);
 }
@@ -209,8 +211,8 @@ fn watch(_: ?*anyopaque, event: [*c]c.SDL_Event) callconv(.c) c_int {
     return 1;
 }
 pub fn presentAll() void {
-    // Tests have no clock, so let anything that is fading finish.
-    if (testing) themes.finishFades() else if (themes.fading()) c.lv_anim_refr_now();
+    // In tests time stands still, so let anything that is moving finish.
+    if (testing) motion.finish() else if (motion.moving()) motion.skip(0);
     var view = newest;
     while (view) |v| : (view = v.older) v.present();
 }
@@ -272,6 +274,7 @@ fn dispatch(event: c.SDL_Event) bool {
         c.SDL_MOUSEMOTION => {
             view.mouse = .{ .x = event.motion.x, .y = event.motion.y };
             c.lv_indev_read(view.device); // Also finds what is under the pointer.
+            ui.pointerMoved(view.ui.screen, &view.mouse);
         },
         c.SDL_MOUSEWHEEL => scroll(view, event.wheel.y * 40),
         c.SDL_TEXTINPUT => {
@@ -325,10 +328,15 @@ fn scroll(view: *View, amount: i32) void {
 
 // Tests save the newest window as a BMP for visual checks.
 pub fn snapshot(variable: [:0]const u8) !void {
+    presentAll();
+    try freeze(variable);
+}
+// The same, without waiting for movement to finish.
+pub fn freeze(variable: [:0]const u8) !void {
     const path = std.posix.getenv(variable) orelse return;
     if (path.len == 0) return;
     const self = newest.?;
-    presentAll();
+    self.present();
     const surface = c.SDL_CreateRGBSurfaceWithFormat(0, self.width, self.height, 32, c.SDL_PIXELFORMAT_ARGB8888) orelse return error.Snapshot;
     defer c.SDL_FreeSurface(surface);
     // A texture target holds any size, whatever the hidden window reports.

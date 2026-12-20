@@ -21,6 +21,7 @@
 | `ui.isChecked("People")` | Returns whether a menu item has a check mark. |
 | `try ui.hover("Save", false)` | Moves the pointer over a button. Pass `true` to hold it down. |
 | `try ui.colorOf("Save")` | Reads a button's background color in its current state. |
+| `ui.wait(200)` | Lets time pass, in milliseconds. [Animations](motion.md#testing) only move when told to. |
 | `ui.sliderValue(0)` | Reads a slider's position. |
 
 Helpers look through every open window, newest first. Hidden elements, such as those in another tab, are ignored. After the probe, the build resizes the main window to its minimum width and 1000 pixels and fails if anything overflows sideways.
@@ -44,6 +45,7 @@ VID_EXAMPLE_DIR=$(mktemp -d) VID_SNAPSHOT_END=after.bmp .build/examples/todo/app
 | [layout.zig](../vid-components/layout.zig) | Ownership, containers, components, dynamic regions and tab panes. |
 | [forms.zig](../vid-components/forms.zig) | Elements and test helpers. This is what apps import as `ui`. |
 | [theme.zig](../vid-components/theme.zig), [paint.c](../vid-components/paint.c) | What a theme is, the default one, and drawing. |
+| [motion.zig](../vid-components/motion.zig) | The clock, easing, moving and fading. |
 | [themes.zig](../vid-components/themes.zig) | The other built-in themes. |
 | [window.zig](../vid-components/window.zig) | System windows, input and drawing. |
 | [menu.zig](../vid-components/menu.zig), [menu.m](../vid-components/menu.m) | The macOS menu bar. |
@@ -60,7 +62,7 @@ The first two don't depend on the interface, and their tests run without a windo
 3. The batch ends. Effects whose signals changed run, oldest first.
 4. Widgets bound directly to a changed signal update.
 5. LVGL works out the layout and redraws the changed regions.
-6. VID uploads those regions to a texture and presents it. Then the app sleeps.
+6. VID uploads those regions to a texture and presents it. Then the app sleeps, or draws the next frame if something is still moving.
 
 Batching matters for safety as well as speed. A button may remove itself by rebuilding its region, and that can't happen until LVGL has finished with the click.
 

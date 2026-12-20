@@ -78,6 +78,7 @@ VID looks for these in `app.zig`:
 | [Elements](elements.md) | Every built-in element. |
 | [Components](components.md) | Reusable pieces with props and state. |
 | [Themes](themes.md) | Built-in themes, writing your own, and custom painting. |
+| [Motion](motion.md) | Animation, dialogs, messages and elements that draw themselves. |
 | [Windows and menus](windows.md) | Extra windows, the menu bar and filling the window. |
 | [Collections](collections.md) | Lists with IDs, filtering, paging and saving. |
 | [C libraries and files](native.md) | Calling C, storing data, background work and custom elements. |

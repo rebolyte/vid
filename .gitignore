@@ -5,6 +5,10 @@ zig-out/
 *.o
 *.a
 
+# Fonts are downloaded by the build
+*.ttf
+*.otf
+
 # Packages and caches
 node_modules/
 __pycache__/

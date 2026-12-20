@@ -76,8 +76,9 @@ All are optional, as in `.{ .gap = 8, .pad = 12 }`.
 | `style` | A themed look: `.card`, `.page`, `.side` or `.bar` | None |
 | `background` | A [theme color](themes.md#colors) or `0xRRGGBB` | None |
 | `radius` | Rounding of the corners | From the theme |
+| `spill` | Let shadows and focus rings of children show up to 14 pixels outside it | `false` |
 
-`place` and `pack` apply to rows and columns, not grids.
+`place` and `pack` apply to rows and columns, not grids. To put something on top of other elements, use [`ui.float`](motion.md#float-over-other-elements).
 
 ## Scrolling
 
