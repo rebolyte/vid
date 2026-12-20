@@ -1,6 +1,6 @@
 # VID experiments
 
-These prototypes explore small native applications with a high-level UI API. Start with the [13 example apps](examples/README.md), including the latest [todo view](examples/todo/app.zig). See the [signal grid](vid-grid/app.zig) for update performance or the [shared counter view](vid-counter/app.zig) to compare two renderers with identical application code.
+These prototypes explore small native applications with a high-level UI API. The current library is VID. Read the [guide](docs/README.md), then try the [13 example apps](examples/README.md), including the latest [todo view](examples/todo/app.zig). See the [signal grid](vid-grid/app.zig) for update performance or the [shared counter view](vid-counter/app.zig) to compare two renderers with identical application code.
 
 ## Experiment index
 
@@ -44,9 +44,9 @@ Build one with `./examples/build.sh <name>` and launch `.build/examples/<name>/a
 | [Stopwatch](examples/stopwatch/README.md) | Time something to a tenth of a second. | None | `stopwatch` |
 | [Coffee shop database](examples/database/README.md) | Browse three tables in tabs, built from nested components. | SQLite | `database` |
 
-The [database viewer](examples/database/README.md) shows [rows, columns and grids](examples/README.md#rows-columns-and-grids) and [components](examples/README.md#components) working together. LVGL's flex and grid layouts do the positioning.
+The [database viewer](examples/database/README.md) shows [rows, columns and grids](docs/layout.md) and [components](docs/components.md) working together. LVGL's flex and grid layouts do the positioning.
 
-The todo app uses a [reactive collection](vid-components/collection.zig) for its task list, filtering, paging and saving. See [how to use one](examples/README.md#collections).
+The todo app uses a [reactive collection](vid-components/collection.zig) for its task list, filtering, paging and saving. See [how to use one](docs/collections.md).
 
 ### Compare grid updates
 
