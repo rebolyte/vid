@@ -17,9 +17,11 @@
 | `ui.typeText("milk")` | Types into the focused input. |
 | `ui.submit()` | Presses Return. |
 | `ui.nextInput(false)` | Presses Tab. Pass `true` for Shift-Tab. |
+| `try ui.choose("Join Channel…")` | Chooses a menu item. |
+| `ui.isChecked("People")` | Returns whether a menu item has a check mark. |
 | `ui.sliderValue(0)` | Reads a slider's position. |
 
-Hidden elements, such as those in another tab, are ignored. After the probe, the build resizes the window to 460 and 1000 pixels and fails if anything overflows sideways.
+Helpers look through every open window, newest first. Hidden elements, such as those in another tab, are ignored. After the probe, the build resizes the main window to its minimum width and 1000 pixels and fails if anything overflows sideways.
 
 To run a built app's test again, and optionally save screenshots:
 
@@ -39,7 +41,10 @@ VID_EXAMPLE_DIR=$(mktemp -d) VID_SNAPSHOT_END=after.bmp .build/examples/todo/app
 | [collection.zig](../vid-components/collection.zig) | Lists, pages and saving. |
 | [layout.zig](../vid-components/layout.zig) | Ownership, containers, components, dynamic regions and tab panes. |
 | [forms.zig](../vid-components/forms.zig) | Elements and test helpers. This is what apps import as `ui`. |
-| [main.zig](../vid-components/main.zig) | Window, input, drawing and the event loop. |
+| [window.zig](../vid-components/window.zig) | System windows, input and drawing. |
+| [menu.zig](../vid-components/menu.zig), [menu.m](../vid-components/menu.m) | The macOS menu bar. |
+| [main.zig](../vid-components/main.zig) | App startup, the event loop and tests. |
+| [build-app.sh](../vid-components/build-app.sh) | Compiles one app against the library. |
 | [vid.zig](../vid-components/vid.zig) | Text values and widget bindings. Also holds the earlier fixed layout used by the [signal grid](../vid-grid/README.md). |
 
 The first two don't depend on the interface, and their tests run without a window. LVGL provides widgets, layout and drawing. SDL2 provides the window, input and clipboard.

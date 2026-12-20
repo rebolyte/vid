@@ -33,6 +33,7 @@ If a C API relies on macros or callbacks, write a small `native.c` beside `app.z
 | [Compression lab](../examples/compression/app.zig) | zlib | Declared in Zig |
 | [Database viewer](../examples/database/db.zig) | SQLite | Declared in Zig |
 | [HTTP preview](../examples/http/native.c) | libcurl | `native.c` |
+| [Local Chat](../examples/chat/net.zig) | ZeroMQ | Declared in Zig, built from source |
 | [System snapshot](../examples/system/native.c) | macOS | `native.c` |
 
 SDL2 and LVGL are already available as `ui.c`, as in `ui.c.SDL_GetClipboardText()`.
@@ -74,6 +75,8 @@ pub fn running() bool {
 ```
 
 `tick` runs after each event. While `running` returns true it also runs at least every 50 ms. Otherwise the app sleeps until the next event. [HTTP preview](../examples/http/app.zig) polls a download this way.
+
+If work happens on another thread, leave out `running` and call `ui.wake()` from that thread when something is ready. VID then runs `tick` on the main thread. `ui.wake()` is the only VID call that is safe on another thread, so pass data through a locked queue. [Local Chat](../examples/chat/net.zig) does this, and sleeps between messages.
 
 ## Custom elements
 

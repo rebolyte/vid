@@ -16,14 +16,8 @@ for page in sorted(pathlib.Path("docs").glob("*.md")):
         (out / "app.zig").write_text(code)
         (out / "probe.zig").write_text("pub fn run() !void {}\n")
 PY
-sdl=$(sdl2-config --prefix)/include/SDL2
-export sdl
 # Each app has its own folder, so four can build at once. xargs fails if any does.
 printf '%s\0' "$tmp"/*/ | xargs -0 -P 4 -n 1 bash -euc '
-    out=$1
-    cp vid-components/{vid,layout,forms,collection,main}.zig reactive/signals.zig "$out"
-    .build/zig/zig build-obj "$out/main.zig" -target aarch64-macos.14.0 -fcompiler-rt -O ReleaseSmall -lc \
-        -I.build/lvgl -Ilvgl-counter -I"$sdl" -femit-bin="$out/main.o"
-    clang -Wl,-dead_strip "$out/main.o" .build/lvgl-counter/liblvgl.a $(sdl2-config --static-libs) -lc -lz -o "$out/app"
-    VID_EXAMPLE_DIR="$out" "$out/app" --test
+    ./vid-components/build-app.sh "$1" -lz
+    VID_EXAMPLE_DIR="$1" "$1/app" --test
 ' _

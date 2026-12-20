@@ -53,7 +53,7 @@ Change the next element with:
 - `ui.width(120)` for a fixed width in pixels.
 - `ui.grow(2)` for a share of the spare space: width in a row, height in a column. An element with `grow(2)` gets twice as much as one with `grow(1)`.
 
-`ui.spacer()` takes up spare space, which pushes later elements to the far end. Text that grows in a row stays on one line and ends in dots.
+`ui.spacer()` takes up spare space, which pushes later elements to the far end. Text given a width or share of a row stays on one line and ends in dots. Use `ui.paragraph` to wrap instead.
 
 Grids ignore `width` and `grow`, because columns set the size.
 
@@ -71,7 +71,10 @@ All are optional, as in `.{ .gap = 8, .pad = 12 }`.
 | `pack` | Position along the flow: `.start`, `.center`, `.end`, `.between` | `.start` |
 | `wrap` | Continue on a new line when full | `false` |
 | `scroll` | Scroll vertically when content is too tall | `false` |
+| `follow` | Scroll, and stay at the bottom as content is added unless the reader scrolls up | `false` |
+| `visible` | A `bool` signal. The container takes no space while it is false | Always shown |
 | `background` | Color, such as `0xffffff` | None |
+| `radius` | Rounding of the background's corners | 5 |
 
 `place` and `pack` apply to rows and columns, not grids.
 

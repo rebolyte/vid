@@ -5,18 +5,18 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd .build
-apps=(todo temperature bill words colors clipboard notes system contacts compression http stopwatch database)
+apps=(todo temperature bill words colors clipboard notes system contacts compression http stopwatch database chat)
 if (( $# )); then apps=("$@"); fi
 for name in "${apps[@]}"; do
     [[ $name =~ ^[a-z]+$ && -f ../examples/$name/app.zig ]] || { echo "Unknown example $name"; exit 1; }
     out=examples/$name
     mkdir -p "$out"
-    cp ../vid-components/{vid,layout,forms,collection,main}.zig ../reactive/signals.zig ../examples/"$name"/*.zig "$out/"
+    cp ../examples/"$name"/*.zig "$out/"
     if compgen -G "../examples/$name/*.sql" > /dev/null; then cp ../examples/"$name"/*.sql "$out/"; fi
-    link=(-lc)
+    link=()
     case "$name" in
-        todo) zig/zig test "$out/collection.zig" -target aarch64-macos.14.0 -lc -fno-lld ;;
         http) link+=(-lcurl) ;;
+        chat) ../examples/chat/deps.sh; link+=(zmq/src/.libs/libzmq.a -lc++) ;;
         compression) link+=(-lz) ;;
         contacts|database) link+=(-lsqlite3) ;;
     esac
@@ -24,12 +24,11 @@ for name in "${apps[@]}"; do
         clang -O2 -c "../examples/$name/native.c" -o "$out/native.o"
         link+=("$out/native.o")
     fi
-    zig/zig build-obj "$out/main.zig" -target aarch64-macos.14.0 -fcompiler-rt -O ReleaseSmall -lc \
-      -Ilvgl -I../lvgl-counter -I"$(sdl2-config --prefix)/include/SDL2" -femit-bin="$out/main.o"
-    clang -Wl,-dead_strip "$out/main.o" lvgl-counter/liblvgl.a $(sdl2-config --static-libs) "${link[@]}" -o "$out/app"
+    ../vid-components/build-app.sh "$out" ${link[@]+"${link[@]}"}
+    if [[ $name == todo ]]; then zig/zig test "$out/collection.zig" -target aarch64-macos.14.0 -lc -fno-lld; fi
     mkdir -p "$tmp/$name"
-    if [[ $name == http ]]; then
-        python3 ../examples/http/test.py "$out/app"
+    if [[ -f ../examples/$name/test.py ]]; then
+        python3 "../examples/$name/test.py" "$out/app"
     else
         VID_EXAMPLE_DIR="$tmp/$name" VID_TODO_DIR="$tmp/$name" "$out/app" --test
         if [[ $name == todo ]]; then VID_EXAMPLE_DIR="$tmp/$name" "$out/app" --test; fi

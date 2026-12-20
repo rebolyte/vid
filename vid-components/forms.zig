@@ -2,6 +2,8 @@
 const std = @import("std");
 const vid = @import("vid.zig");
 const layout = @import("layout.zig");
+const window = @import("window.zig");
+const menus = @import("menu.zig");
 const collections = @import("collection.zig");
 pub const c = vid.c;
 pub const rx = @import("signals.zig");
@@ -24,9 +26,21 @@ pub const spacer = layout.spacer;
 pub const add = layout.add;
 pub const bind = layout.bind;
 pub const dynamic = layout.dynamic;
+pub const each = layout.each;
 pub const react = layout.react;
 pub const dupe = layout.dupe;
 pub const message = layout.message;
+pub const openWindow = window.open;
+pub const closeWindow = window.close;
+pub const wake = window.wake;
+pub const menu = menus.menu;
+pub const menuItem = menus.item;
+pub const menuToggle = menus.toggle;
+pub const menuLine = menus.line;
+// This window's messages and errors, for apps that draw their own status bar.
+pub fn notice() *State {
+    return &layout.active.notice;
+}
 
 const Obj = layout.Obj;
 const blue = 0x245bc1;
@@ -61,8 +75,8 @@ pub fn cString(s: *State) [*:0]const u8 {
     return s.value.buf[0..n :0].ptr;
 }
 
-fn textColor(obj: Obj, color: u32) void {
-    c.lv_obj_set_style_text_color(obj, c.lv_color_hex(color), 0);
+fn textColor(obj: Obj, rgb: u32) void {
+    c.lv_obj_set_style_text_color(obj, c.lv_color_hex(rgb), 0);
 }
 fn subscribe(binding: anytype) void {
     binding.mount();
@@ -71,10 +85,17 @@ fn subscribe(binding: anytype) void {
 
 // --- Text
 
+var wanted_color: ?u32 = null;
+// Set the color of the next text only.
+pub fn color(rgb: u32) void {
+    wanted_color = rgb;
+}
 // Content is a string, a text state, or a function that computes text. The
 // last two keep the label up to date.
 fn label(content: anytype) Obj {
     const obj = c.lv_label_create(layout.parent()).?;
+    if (wanted_color) |rgb| textColor(obj, rgb);
+    wanted_color = null;
     const T = @TypeOf(content);
     if (T == *State) {
         const Bound = vid.Binding(Text);
@@ -108,15 +129,22 @@ fn Computed(comptime F: type) type {
         }
     };
 }
-// Text that fills its space in a row stays on one line and ends in dots.
+// Text given a width in a row stays on one line and ends in dots.
 fn place(obj: Obj) void {
+    const cell = layout.nextIsCell();
     _ = layout.attach(obj, .text);
-    if (c.lv_obj_get_style_flex_grow(obj, 0) == 0) return;
+    if (!cell) return;
     c.lv_obj_set_height(obj, line_height);
     c.lv_label_set_long_mode(obj, c.LV_LABEL_LONG_MODE_DOTS);
 }
 pub fn text(content: anytype) void {
     place(label(content));
+}
+// Text that takes the spare width of a row and wraps onto more lines.
+pub fn paragraph(content: anytype) void {
+    const obj = label(content);
+    grow(1);
+    _ = layout.attach(obj, .text);
 }
 pub fn hint(content: anytype) void {
     const obj = label(content);
@@ -173,9 +201,9 @@ fn Button(comptime F: type) type {
         }
     };
 }
-fn control(caption: []const u8, color: u32, action: anytype) Obj {
+fn control(caption: []const u8, fill: u32, action: anytype) Obj {
     const obj = c.lv_button_create(layout.parent()).?;
-    vid.surface(obj, color);
+    vid.surface(obj, fill);
     c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(0x18385d), c.LV_STATE_PRESSED);
     c.lv_obj_set_style_pad_hor(obj, 14, 0);
     textColor(obj, white);
@@ -207,6 +235,56 @@ pub fn buttons(actions: anytype) void {
         grow(1);
         _ = control(f.name, if (i == 0) blue else muted, @field(actions, f.name));
     }
+}
+// A sidebar entry: live text, highlighted while `selected` returns true.
+pub fn option(content: anytype, selected: anytype, action: anytype) void {
+    const Option = struct {
+        obj: Obj,
+        selected: layout.Held(@TypeOf(selected)),
+        fn paint(self: *@This()) void {
+            const on = layout.call(self.selected);
+            c.lv_obj_set_style_bg_color(self.obj, c.lv_color_hex(blue), 0);
+            c.lv_obj_set_style_bg_opa(self.obj, if (on) 255 else 0, 0);
+            textColor(self.obj, if (on) white else ink);
+        }
+    };
+    row(.{ .gap = 0 });
+    defer end();
+    grow(1);
+    const obj = control("", blue, action);
+    c.lv_obj_set_style_pad_hor(obj, 10, 0);
+    c.lv_obj_set_style_bg_opa(obj, 255, c.LV_STATE_PRESSED);
+    c.lv_obj_set_style_bg_color(obj, c.lv_color_hex(outline), c.LV_STATE_PRESSED);
+    const own = c.lv_obj_get_child(obj, 0);
+    c.lv_obj_delete(own);
+    layout.within(obj);
+    const title = label(content);
+    end();
+    c.lv_obj_align(title, c.LV_ALIGN_LEFT_MID, 0, 0);
+    react(bind(layout.keep(Option{ .obj = obj, .selected = layout.hold(selected) }), Option.paint));
+}
+// A checkbox for a bool signal.
+pub fn check(caption: []const u8, on: *Signal(bool)) void {
+    const Box = struct {
+        obj: Obj,
+        on: *Signal(bool),
+        fn paint(self: *@This()) void {
+            const checked = self.on.get();
+            c.lv_label_set_text(c.lv_obj_get_child(self.obj, 0), if (checked) "x" else "");
+            c.lv_obj_set_style_bg_color(self.obj, c.lv_color_hex(if (checked) blue else pale), 0);
+        }
+        fn flip(signal_: *Signal(bool)) void {
+            signal_.set(!signal_.peek());
+        }
+    };
+    row(.{});
+    defer end();
+    width(30);
+    const obj = control("", pale, bind(on, Box.flip));
+    c.lv_obj_set_style_pad_hor(obj, 0, 0);
+    grow(1);
+    text(caption);
+    react(bind(layout.keep(Box{ .obj = obj, .on = on }), Box.paint));
 }
 // Buttons that choose an enum value. The current one is highlighted.
 fn Options(comptime E: type) type {
@@ -282,14 +360,20 @@ const Input = struct {
     }
     fn dispose(self: *Input) void {
         self.binding.dispose();
-        if (focused == self) focused = null;
+        const focused = &layout.windowOf(self.obj).focused;
+        if (focused.* == @as(*anyopaque, self)) focused.* = null;
     }
 };
-var focused: ?*Input = null;
+fn focusedIn(win: *layout.Window) ?*Input {
+    return @ptrCast(@alignCast(win.focused));
+}
 fn focus(next: *Input) void {
-    if (focused == next) return;
-    if (focused) |old| highlight(old, false);
-    focused = next;
+    const win = layout.windowOf(next.obj);
+    if (focusedIn(win)) |old| {
+        if (old == next) return;
+        highlight(old, false);
+    }
+    win.focused = next;
     highlight(next, true);
 }
 fn highlight(item: *Input, on: bool) void {
@@ -316,7 +400,7 @@ fn textField(s: *State, limit: u32) *Input {
     _ = c.lv_obj_add_event_cb(obj, Input.pressed, c.LV_EVENT_PRESSED, self);
     _ = c.lv_obj_add_event_cb(obj, Input.edited, c.LV_EVENT_VALUE_CHANGED, self);
     highlight(self, false);
-    if (focused == null) focus(self);
+    if (layout.windowOf(obj).focused == null) focus(self);
     return self;
 }
 pub fn input(s: *State) void {
@@ -347,7 +431,7 @@ pub fn entry(placeholder: []const u8, caption: []const u8, accept: anytype) void
     row(.{});
     defer end();
     const self = layout.keep(Entry{ .accept = layout.hold(accept) });
-    const item = textField(&self.draft, 64);
+    const item = textField(&self.draft, 255);
     item.submit = Entry.enter;
     c.lv_textarea_set_placeholder_text(item.obj, layout.dupe(placeholder).ptr);
     c.lv_obj_set_style_text_color(item.obj, c.lv_color_hex(muted), c.LV_PART_TEXTAREA_PLACEHOLDER);
@@ -388,10 +472,10 @@ pub fn slider(caption: []const u8, channel: *Signal(u8)) void {
     _ = c.lv_obj_add_event_cb(obj, Slider.moved, c.LV_EVENT_VALUE_CHANGED, self);
 }
 // A block of color that follows a function returning 0xRRGGBB.
-pub fn swatch(color: anytype) void {
+pub fn swatch(paint_: anytype) void {
     const Swatch = struct {
         obj: Obj,
-        color: layout.Held(@TypeOf(color)),
+        color: layout.Held(@TypeOf(paint_)),
         fn paint(self: *@This()) void {
             vid.surface(self.obj, layout.call(self.color));
         }
@@ -399,7 +483,7 @@ pub fn swatch(color: anytype) void {
     const obj = layout.box();
     _ = layout.attach(obj, .fill);
     c.lv_obj_set_height(obj, 120);
-    react(bind(layout.keep(Swatch{ .obj = obj, .color = layout.hold(color) }), Swatch.paint));
+    react(bind(layout.keep(Swatch{ .obj = obj, .color = layout.hold(paint_) }), Swatch.paint));
 }
 
 // --- Collections
@@ -525,27 +609,21 @@ pub fn open(list: anytype) !void {
     try list.open(path);
 }
 
-// --- Window and keyboard, used by main.zig
+// --- Keyboard, used by window.zig
 
-pub fn start(title: []const u8) void {
-    const screen = c.lv_screen_active();
+pub fn theme(screen: Obj) void {
+    c.lv_obj_set_style_bg_color(screen, c.lv_color_hex(0xf5f7fc), 0);
+    c.lv_obj_set_style_bg_opa(screen, 255, 0);
     c.lv_obj_set_style_text_font(screen, &c.lv_font_montserrat_14, 0);
-    textColor(screen.?, ink);
-    layout.start();
-    heading(title);
+    textColor(screen, ink);
 }
-pub fn finish() i32 {
-    hint(&layout.notice);
-    return layout.finish();
-}
-pub const stop = layout.stop;
 pub fn editor() ?Obj {
-    const item = focused orelse return null;
+    const item = focusedIn(layout.active) orelse return null;
     // A hidden input, such as one in another tab, must not receive keys.
     return if (c.lv_obj_is_visible(item.obj)) item.obj else null;
 }
 pub fn enter() void {
-    const item = focused orelse return;
+    const item = focusedIn(layout.active) orelse return;
     if (item.submit) |run| run(item) else nextInput(false);
 }
 pub fn nextInput(reverse: bool) void {
@@ -559,13 +637,13 @@ pub fn nextInput(reverse: bool) void {
             if (!isA(obj, &c.lv_textarea_class)) return false;
             const item: *Input = @ptrCast(@alignCast(c.lv_obj_get_user_data(obj).?));
             if (self.first == null) self.first = item;
-            if (item == focused) self.passed = true else if (!self.passed) self.before = item else if (self.after == null) self.after = item;
+            if (item == focusedIn(layout.active)) self.passed = true else if (!self.passed) self.before = item else if (self.after == null) self.after = item;
             self.last = item;
             return false;
         }
     };
     var order = Order{};
-    _ = walk(c.lv_screen_active().?, &order);
+    _ = walk(layout.active.screen, &order);
     const next = if (!order.passed) order.first else if (reverse) order.before orelse order.last else order.after orelse order.first;
     const item = next orelse return;
     focus(item);
@@ -603,9 +681,15 @@ const Match = struct {
         return false;
     }
 };
+// Look through every open window, newest first.
+fn find(visitor: anytype) ?Obj {
+    var view = window.newest;
+    while (view) |v| : (view = v.older) if (walk(v.ui.screen, visitor)) |obj| return obj;
+    return null;
+}
 pub fn shows(want: []const u8) bool {
     var match = Match{ .want = want };
-    return walk(c.lv_screen_active().?, &match) != null;
+    return find(&match) != null;
 }
 pub fn expect(want: []const u8) !void {
     if (shows(want)) return;
@@ -616,7 +700,7 @@ pub fn expect(want: []const u8) !void {
             return false;
         }
     }{};
-    _ = walk(c.lv_screen_active().?, &dump);
+    _ = find(&dump);
     return error.TextNotShown;
 }
 pub fn press(caption: []const u8) !void {
@@ -625,22 +709,26 @@ pub fn press(caption: []const u8) !void {
 // Click a button, after checking that a pointer could reach it.
 pub fn pressNth(caption: []const u8, n: usize) !void {
     var match = Match{ .want = caption, .class = &c.lv_button_class, .skip = n };
-    const obj = walk(c.lv_screen_active().?, &match) orelse {
+    const obj = find(&match) orelse {
         std.debug.print("No button '{s}'\n", .{caption});
         return error.NoButton;
     };
-    c.lv_obj_update_layout(obj);
+    layout.windowOf(obj).settle();
     c.lv_obj_scroll_to_view_recursive(obj, false);
     var area: c.lv_area_t = undefined;
     c.lv_obj_get_coords(obj, &area);
     var center = c.lv_point_t{ .x = @divTrunc(area.x1 + area.x2, 2), .y = @divTrunc(area.y1 + area.y2, 2) };
-    if (c.lv_indev_search_obj(c.lv_screen_active(), &center) != obj) {
+    if (c.lv_indev_search_obj(c.lv_obj_get_screen(obj), &center) != obj) {
         std.debug.print("'{s}' at {d},{d} to {d},{d} can't be clicked\n", .{ caption, area.x1, area.y1, area.x2, area.y2 });
         return error.ButtonUnreachable;
     }
-    rx.beginBatch();
-    defer rx.endBatch();
-    _ = c.lv_obj_send_event(obj, c.LV_EVENT_CLICKED, null);
+    layout.active = layout.windowOf(obj);
+    {
+        rx.beginBatch();
+        defer rx.endBatch();
+        _ = c.lv_obj_send_event(obj, c.LV_EVENT_CLICKED, null);
+    }
+    _ = window.sweep();
 }
 pub fn typeText(s: []const u8) void {
     rx.beginBatch();
@@ -648,12 +736,21 @@ pub fn typeText(s: []const u8) void {
     for (s) |ch| if (ch >= 32 and ch < 127) c.lv_textarea_add_char(editor().?, ch);
 }
 pub fn submit() void {
-    rx.beginBatch();
-    defer rx.endBatch();
-    enter();
+    {
+        rx.beginBatch();
+        defer rx.endBatch();
+        enter();
+    }
+    _ = window.sweep();
 }
+// Choose a menu item by its caption, as a click in the menu bar would.
+pub fn choose(caption: [:0]const u8) !void {
+    if (!menus.perform(caption)) return error.NoMenuItem;
+    _ = window.pump();
+}
+pub const isChecked = menus.isChecked;
 pub fn sliderValue(n: usize) i32 {
-    var find = struct {
+    var seek = struct {
         skip: usize,
         fn visit(self: *@This(), obj: Obj) bool {
             if (!isA(obj, &c.lv_slider_class)) return false;
@@ -661,11 +758,11 @@ pub fn sliderValue(n: usize) i32 {
             return self.skip == 0;
         }
     }{ .skip = n };
-    return c.lv_slider_get_value(walk(c.lv_screen_active().?, &find).?);
+    return c.lv_slider_get_value(find(&seek).?);
 }
 // Every visible object must lie within its parent's width.
 pub fn checkFit() !void {
-    var check = struct {
+    var bounds = struct {
         fn visit(_: *@This(), obj: Obj) bool {
             const parent = c.lv_obj_get_parent(obj) orelse return false;
             var inner: c.lv_area_t = undefined;
@@ -677,6 +774,7 @@ pub fn checkFit() !void {
             return true;
         }
     }{};
-    c.lv_obj_update_layout(c.lv_screen_active());
-    if (walk(c.lv_screen_active().?, &check) != null) return error.Overflow;
+    var view = window.newest;
+    while (view) |v| : (view = v.older) v.ui.settle();
+    if (find(&bounds) != null) return error.Overflow;
 }

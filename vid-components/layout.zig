@@ -25,8 +25,7 @@ const Scope = struct {
         _ = self.arena.reset(.free_all);
     }
 };
-var root_scope = Scope{};
-var scope: *Scope = &root_scope;
+var scope: *Scope = undefined;
 
 // Keep a value at a stable address until the current scope is disposed.
 pub fn keep(value: anytype) *@TypeOf(value) {
@@ -89,13 +88,27 @@ pub fn call(held: anytype) Result(@TypeOf(held)) {
 }
 
 // Errors from actions and reactions appear in the window's status line.
-pub var notice = vid.textState("");
 pub fn message(s: []const u8) void {
-    notice.set(vid.Text.from(s));
+    active.notice.set(vid.Text.from(s));
+}
+// "NickInUse" reads as "Nick in use".
+fn describe(err: anyerror) vid.Text {
+    var out = vid.Text{};
+    var n: usize = 0;
+    for (@errorName(err), 0..) |ch, i| {
+        if (n + 2 >= out.buf.len) break;
+        if (i != 0 and std.ascii.isUpper(ch)) {
+            out.buf[n] = ' ';
+            n += 1;
+        }
+        out.buf[n] = if (i == 0) ch else std.ascii.toLower(ch);
+        n += 1;
+    }
+    return out;
 }
 pub fn attempt(held: anytype) void {
     if (@typeInfo(Result(@TypeOf(held))) == .error_union) {
-        call(held) catch |err| message(@errorName(err));
+        call(held) catch |err| message(describe(err).slice());
     } else call(held);
 }
 // Run now, and again whenever a signal it read changes.
@@ -126,6 +139,9 @@ pub const Layout = struct {
     wrap: bool = false,
     scroll: bool = false,
     background: ?u32 = null,
+    radius: i32 = 5, // Corner rounding of the background.
+    follow: bool = false, // Scroll, staying at the bottom as content is added.
+    visible: ?*rx.Signal(bool) = null, // Takes no space while false.
 };
 pub const Place = enum { stretch, start, center, end };
 pub const Pack = enum { start, center, end, between };
@@ -181,6 +197,10 @@ pub fn width(pixels: i32) void {
 pub fn grow(share: u8) void {
     wanted.grow = share;
 }
+// Open an existing object as a container, for elements that hold others.
+pub fn within(obj: Obj) void {
+    push(.{ .obj = obj, .kind = .column, .bounded = false, .stretch = false });
+}
 // Push later children to the far end of a row or column.
 pub fn spacer() void {
     const obj = box();
@@ -190,18 +210,21 @@ pub fn spacer() void {
 }
 
 pub fn parent() Obj {
-    return if (depth == 0) c.lv_screen_active().? else frames[depth - 1].obj;
+    return frames[depth - 1].obj;
 }
 pub fn box() Obj {
     const obj = c.lv_obj_create(parent()).?;
     c.lv_obj_remove_flag(obj, c.LV_OBJ_FLAG_SCROLLABLE);
     return obj;
 }
+// Whether the next child is a row cell whose width doesn't depend on its content.
+pub fn nextIsCell() bool {
+    return frames[depth - 1].kind == .row and (wanted.width != null or wanted.grow != null);
+}
 // Place a child in the open container. Returns whether its width is definite.
 pub fn attach(obj: Obj, natural: Natural) bool {
     const want = wanted;
     wanted = .{};
-    if (depth == 0) return true;
     const frame = &frames[depth - 1];
     defer frame.count += 1;
     if (frame.kind == .grid) {
@@ -247,7 +270,19 @@ fn style(obj: Obj, kind: Kind, opts: Layout) void {
     c.lv_obj_set_style_pad_row(obj, opts.gap, 0);
     c.lv_obj_set_style_pad_column(obj, opts.gap, 0);
     if (opts.background) |color| vid.surface(obj, color);
-    if (opts.scroll) scrollable(obj);
+    if (opts.background != null) c.lv_obj_set_style_radius(obj, opts.radius, 0);
+    if (opts.scroll or opts.follow) scrollable(obj);
+    if (opts.follow) follow(obj);
+    if (opts.visible) |signal| {
+        const Visibility = struct {
+            obj: Obj,
+            signal: *rx.Signal(bool),
+            fn update(self: *@This()) void {
+                setHidden(self.obj, !self.signal.get());
+            }
+        };
+        react(bind(keep(Visibility{ .obj = obj, .signal = signal }), Visibility.update));
+    }
     if (kind == .grid) return;
     const flow: c_uint = if (kind == .row) c.LV_FLEX_FLOW_ROW else c.LV_FLEX_FLOW_COLUMN;
     c.lv_obj_set_flex_flow(obj, flow | if (opts.wrap) @as(c_uint, c.LV_FLEX_WRAP) else 0);
@@ -295,7 +330,7 @@ fn build(held: anytype) void {
     if (@typeInfo(Result(@TypeOf(held))) == .error_union) {
         call(held) catch |err| {
             const label = c.lv_label_create(parent()).?;
-            c.lv_label_set_text(label, @errorName(err).ptr);
+            c.lv_label_set_text(label, &describe(err).buf);
             _ = attach(label, .text);
         };
     } else call(held);
@@ -356,9 +391,9 @@ pub fn Panes(comptime Tab: type, comptime Contents: type) type {
         }
         fn show(effect: *rx.Effect) void {
             const self: *Self = @fieldParentPtr("effect", effect);
-            const active = @tagName(self.selected.get());
+            const chosen = @tagName(self.selected.get());
             inline for (names, 0..) |name, i| {
-                const visible = std.mem.eql(u8, name, active);
+                const visible = std.mem.eql(u8, name, chosen);
                 setHidden(self.frames[i].obj, !visible);
                 if (visible and !self.mounted[i]) {
                     self.mounted[i] = true;
@@ -386,22 +421,176 @@ fn leave(place: Saved) void {
     depth = place.depth;
 }
 
-// --- Window
+// One component per matching item of a collection, matched by ID. Only items
+// that were added, removed or changed are rebuilt, along with any whose `row`
+// read a signal that changed.
+pub fn each(comptime list: anytype, comptime matches: anytype, comptime row_: anytype) void {
+    const Item = @TypeOf(list.*).Item;
+    const Entry = struct {
+        id: u64,
+        revision: usize,
+        frame: Frame,
+        scope: Scope = .{},
+        effect: rx.Effect = .{ .method = run },
 
-var window: Obj = undefined;
-pub fn start() void {
-    window = open(.column, 1, .{ .gap = 12, .pad = 24, .scroll = true });
-    c.lv_obj_set_width(window, c.lv_pct(100));
-}
-// Returns the height that fits the content, then fills the window.
-pub fn finish() i32 {
+        fn run(effect: *rx.Effect) void {
+            const self: *@This() = @fieldParentPtr("effect", effect);
+            self.scope.dispose(self.frame.obj);
+            const observer = rx.untrack();
+            const item: ?Item = list.get(self.id);
+            rx.retrack(observer);
+            const place = enter(&self.scope, self.frame);
+            defer leave(place);
+            row_(item orelse return);
+            if (depth != place.depth + 1) @panic("A row must end every container it opens");
+        }
+        fn destroy(self: *@This()) void {
+            self.effect.dispose();
+            self.scope.dispose(self.frame.obj);
+            c.lv_obj_delete(self.frame.obj);
+            std.heap.c_allocator.destroy(self);
+        }
+    };
+    const List = struct {
+        const Self = @This();
+        frame: Frame,
+        entries: std.ArrayListUnmanaged(*Entry) = .empty,
+        version: usize = 0,
+        effect: rx.Effect = .{ .method = run },
+
+        // Both sequences are in ID order, so one pass finds the differences.
+        fn run(effect: *rx.Effect) void {
+            const self: *Self = @fieldParentPtr("effect", effect);
+            const alloc = std.heap.c_allocator;
+            if (self.entries.items.len != 0 and self.version == list.version.peek()) pin(self.frame.obj); // The filter changed.
+            var next: std.ArrayListUnmanaged(*Entry) = .empty;
+            var old: usize = 0;
+            for (list.items(), 0..) |item, i| {
+                if (!matches(item)) continue;
+                const revision = list.revisions.items[i];
+                while (old < self.entries.items.len and self.entries.items[old].id < item.id) : (old += 1) self.entries.items[old].destroy();
+                if (old < self.entries.items.len and self.entries.items[old].id == item.id) {
+                    const entry = self.entries.items[old];
+                    old += 1;
+                    next.append(alloc, entry) catch @panic("Out of memory");
+                    if (entry.revision == revision) continue;
+                    entry.revision = revision;
+                    entry.effect.run();
+                    continue;
+                }
+                const place = enter(scope, self.frame);
+                defer leave(place);
+                _ = open(.column, 1, .{});
+                const entry = alloc.create(Entry) catch @panic("Out of memory");
+                entry.* = .{ .id = item.id, .revision = revision, .frame = frames[depth - 1] };
+                end();
+                c.lv_obj_move_to_index(entry.frame.obj, @intCast(next.items.len));
+                entry.effect.start();
+                next.append(alloc, entry) catch @panic("Out of memory");
+            }
+            for (self.entries.items[old..]) |entry| entry.destroy();
+            self.entries.deinit(alloc);
+            self.entries = next;
+            self.version = list.version.peek();
+        }
+        fn dispose(self: *Self) void {
+            self.effect.dispose();
+            for (self.entries.items) |entry| entry.destroy();
+            self.entries.deinit(std.heap.c_allocator);
+        }
+    };
+    _ = open(.column, 1, .{ .gap = c.lv_obj_get_style_pad_row(parent(), 0) });
+    const self = keep(List{ .frame = frames[depth - 1] });
     end();
-    if (depth != 0) @panic("A view must end every row, column, grid and group it opens");
-    c.lv_obj_update_layout(window);
-    const fitted = c.lv_obj_get_height(window);
-    c.lv_obj_set_height(window, c.lv_pct(100));
-    return fitted;
+    self.effect.start();
+    onDispose(self, List.dispose);
 }
-pub fn stop() void {
-    root_scope.dispose(c.lv_screen_active().?);
+
+// A scrolling area that stays at the bottom as content grows, unless the
+// reader has scrolled up.
+const Follower = struct {
+    obj: Obj,
+    pinned: bool = true,
+    next: ?*Follower,
+
+    fn scrolled(e: ?*c.lv_event_t) callconv(.c) void {
+        const self: *Follower = @ptrCast(@alignCast(c.lv_event_get_user_data(e).?));
+        self.pinned = c.lv_obj_get_scroll_bottom(self.obj) <= 4;
+    }
+    fn dispose(self: *Follower) void {
+        var link = &followers;
+        while (link.*) |node| : (link = &node.next) if (node == self) {
+            link.* = self.next;
+            return;
+        };
+    }
+};
+var followers: ?*Follower = null;
+fn follow(obj: Obj) void {
+    const self = keep(Follower{ .obj = obj, .next = followers });
+    followers = self;
+    onDispose(self, Follower.dispose);
+    _ = c.lv_obj_add_event_cb(obj, Follower.scrolled, c.LV_EVENT_SCROLL, self);
+}
+fn pin(inside: Obj) void {
+    var obj: ?Obj = inside;
+    while (obj) |o| : (obj = c.lv_obj_get_parent(o)) {
+        var cursor = followers;
+        while (cursor) |follower| : (cursor = follower.next) if (follower.obj == o) {
+            follower.pinned = true;
+        };
+    }
+}
+
+// --- Windows
+
+// The interface state of one window. window.zig owns the system side.
+pub const Window = struct {
+    scope: Scope = .{},
+    screen: Obj = undefined,
+    root: Obj = undefined,
+    notice: vid.TextState = vid.textState(""),
+    focused: ?*anyopaque = null,
+    closing: bool = false,
+
+    // Build in this window, then return to whatever was being built.
+    pub fn begin(self: *Window, screen: Obj, opts: Layout) Saved {
+        const saved = Saved{ .scope = scope, .depth = depth };
+        scope = &self.scope;
+        self.screen = screen;
+        c.lv_obj_set_user_data(screen, self);
+        push(.{ .obj = screen, .kind = .column });
+        self.root = open(.column, 1, opts);
+        c.lv_obj_set_width(self.root, c.lv_pct(100));
+        return saved;
+    }
+    // Returns the height that fits the content, then fills the window.
+    pub fn finish(self: *Window, saved: Saved) i32 {
+        end();
+        if (depth != saved.depth + 1) @panic("A view must end every row, column, grid and group it opens");
+        leave(saved);
+        c.lv_obj_update_layout(self.root);
+        const fitted = c.lv_obj_get_height(self.root);
+        c.lv_obj_set_height(self.root, c.lv_pct(100));
+        return fitted;
+    }
+    pub fn dispose(self: *Window) void {
+        self.scope.dispose(self.screen);
+    }
+    // Lay out pending changes, then keep followed areas at their end.
+    pub fn settle(self: *Window) void {
+        c.lv_obj_update_layout(self.screen);
+        var cursor = followers;
+        while (cursor) |follower| : (cursor = follower.next) {
+            if (!follower.pinned or c.lv_obj_get_screen(follower.obj) != self.screen) continue;
+            const below = c.lv_obj_get_scroll_bottom(follower.obj);
+            if (below > 0) c.lv_obj_scroll_by(follower.obj, 0, -below, false);
+            follower.pinned = true;
+        }
+    }
+};
+// The window being built or handling an event.
+pub var active: *Window = undefined;
+pub fn windowOf(obj: Obj) *Window {
+    return @ptrCast(@alignCast(c.lv_obj_get_user_data(c.lv_obj_get_screen(obj)).?));
 }

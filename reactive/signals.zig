@@ -190,7 +190,7 @@ pub const Effect = struct {
         defer endBatch();
         self.run();
     }
-    fn run(self: *Effect) void {
+    pub fn run(self: *Effect) void {
         if (self.callback) |callback| return self.tracker.evaluate(void, callback);
         const previous = current;
         current = &self.tracker;

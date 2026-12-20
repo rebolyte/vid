@@ -78,6 +78,24 @@ Unknown IDs are ignored. Changes that make no difference update nothing.
 
 `ui.checklist(visible, .name, .bought)` draws the page as rows with a checkbox and a Delete button. The two names are the text and `bool` fields to use. Only rows whose record changed are updated. `ui.pager(visible)` adds Previous and Next.
 
+## Your own rows
+
+`ui.each(&items, matches, row)` calls `row` for each matching record, and keeps the result until that record changes. Adding one record builds one row.
+
+```zig
+ui.each(&items, matches, itemRow);
+
+fn itemRow(item: Item) void {
+    ui.row(.{});
+    defer ui.end();
+    ui.text(item.name);
+}
+```
+
+A row is also rebuilt when a signal it reads changes. To give rows actions or state, add a [component](components.md) holding the record's ID, and `ui.dupe` any text it keeps.
+
+Inside a container with `.follow = true`, this makes a log that stays at the newest entry. [Local Chat](../examples/chat/app.zig) shows messages this way. Use `ui.Paged` for long lists, because `each` creates every matching row.
+
 ## Saving
 
 Set `.file` and call `ui.open(&items)` in `init`. The file goes in the app's [data folder](native.md#files). The collection saves after each group of changes, replacing the file in one step so that a crash can't leave half of it.

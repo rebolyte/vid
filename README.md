@@ -1,6 +1,6 @@
 # VID experiments
 
-These prototypes explore small native applications with a high-level UI API. The current library is VID. Read the [guide](docs/README.md), then try the [13 example apps](examples/README.md), including the latest [todo view](examples/todo/app.zig). See the [signal grid](vid-grid/app.zig) for update performance or the [shared counter view](vid-counter/app.zig) to compare two renderers with identical application code.
+These prototypes explore small native applications with a high-level UI API. The current library is VID. Read the [guide](docs/README.md), then try the [14 example apps](examples/README.md), including the latest [todo view](examples/todo/app.zig). See the [signal grid](vid-grid/app.zig) for update performance or the [shared counter view](vid-counter/app.zig) to compare two renderers with identical application code.
 
 ## Experiment index
 
@@ -22,7 +22,7 @@ Run commands from the project root on Apple Silicon macOS with Xcode Command Lin
 | [Zig signals • both backends](reactive/README.md) | Lazy computed state and batched persistence | `./reactive/build.sh` | `.build/vid-todo-reactive-clay/todo` or `.build/vid-todo-reactive-lvgl/todo` |
 | [LVGL widget subscriptions](reactive-lvgl/README.md) | Direct count and row updates on the retained backend | `./reactive-lvgl/build.sh` | `.build/vid-todo-subscribed-lvgl/todo` |
 | [Signal grid • reusable components](vid-grid/README.md) | 20 inputs, 180 bound copies, full vs partial rendering | `./vid-grid/build.sh` | `.build/vid-grid/grid` |
-| [VID example apps](examples/README.md) | 13 reactive apps with flexible layout and components, using SQLite, libcurl, zlib, files and system APIs | `./examples/build.sh` | `.build/examples/<name>/app` |
+| [VID example apps](examples/README.md) | 14 reactive apps with flexible layout, components, menus and windows, using ZeroMQ, SQLite, libcurl, zlib, files and system APIs | `./examples/build.sh` | `.build/examples/<name>/app` |
 
 ### Example apps
 
@@ -43,6 +43,7 @@ Build one with `./examples/build.sh <name>` and launch `.build/examples/<name>/a
 | [HTTP preview](examples/http/README.md) | Fetch a URL without freezing the window. | libcurl | `http` |
 | [Stopwatch](examples/stopwatch/README.md) | Time something to a tenth of a second. | None | `stopwatch` |
 | [Coffee shop database](examples/database/README.md) | Browse three tables in tabs, built from nested components. | SQLite | `database` |
+| [Local Chat](examples/chat/README.md) | Talk between copies of the app, with channels, menus and a settings window. | ZeroMQ | `chat` |
 
 The [database viewer](examples/database/README.md) shows [rows, columns and grids](docs/layout.md) and [components](docs/components.md) working together. LVGL's flex and grid layouts do the positioning.
 

@@ -9,9 +9,12 @@ Where an element takes **content**, pass a string for fixed text, a pointer to t
 | `ui.text(content)` | Plain text. |
 | `ui.hint(content)` | Muted text. |
 | `ui.heading(content)` | Large text. |
+| `ui.paragraph(content)` | Text in a row that takes the spare width and wraps. |
 | `ui.derived(caption, content)` | A caption with a value beside it. `ui.result` is the same element. |
 | `ui.panel(content)` | Longer text on a white box 154 pixels tall. |
 | `ui.swatch(function)` | A block of color. The function returns a `u32` such as `0x2080c0`. |
+
+Call `ui.color(0x9b3c50)` first to color the next text.
 
 ## Editing values
 
@@ -19,11 +22,12 @@ Where an element takes **content**, pass a string for fixed text, a pointer to t
 | --- | --- |
 | `ui.field(caption, &state)` | Text, with a caption. |
 | `ui.input(&state)` | Text, without a caption. |
+| `ui.check(caption, &signal)` | A `bool` signal, with a checkbox. |
 | `ui.slider(caption, &signal)` | A `u8` signal, from 0 to 255. |
 
 Each works both ways: changing the signal in code updates the control.
 
-`ui.entry(placeholder, caption, accept)` is an input with a submit button. Click the button or press Return to call `accept` with the text. The input clears unless `accept` returns an error. It holds up to 64 characters.
+`ui.entry(placeholder, caption, accept)` is an input with a submit button. Click the button or press Return to call `accept` with the text. The input clears unless `accept` returns an error. It holds up to 255 characters.
 
 ```zig
 ui.entry("Add a city", "Add", add);
@@ -44,7 +48,9 @@ fn add(name: []const u8) !void {
 | `ui.quiet(caption, action)` | A pale button for secondary actions. |
 | `ui.buttons(.{ .Save = save, .@"Save as" = saveAs })` | A row of equal buttons. The first is highlighted. |
 
-If an action returns an error, its name appears in the status line at the bottom of the window. `ui.message("Saved")` writes there too. The next click clears it.
+`ui.option(content, selected, action)` makes a sidebar entry. It is highlighted while the live function `selected` returns true.
+
+If an action returns an error, its name appears in the status line at the bottom of the window, so `error.NameInUse` reads "Name in use". `ui.message("Saved")` writes there too. The next click clears it.
 
 ## Choices
 
