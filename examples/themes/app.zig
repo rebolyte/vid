@@ -3,9 +3,9 @@ const ui = @import("forms.zig");
 const sketch = @import("sketch.zig");
 pub const title = "Theme gallery";
 pub const size = .{ .width = 860, .height = 720 };
-pub const minimum = 720;
+pub const minimum = 800;
 
-const Choice = enum { Default, Dark, Terminal, @"Windows 95", @"REBOL 2", Sketch };
+const Choice = enum { Default, Dark, Terminal, Bloomberg, @"Windows 95", REBOL, Sketch };
 pub var choice = ui.signal(Choice, .Default);
 fn themeOf(chosen: Choice) *const ui.Theme {
     return switch (chosen) {
@@ -38,7 +38,7 @@ pub fn view() void {
     ui.grid(3, .{ .gap = 14 });
     defer ui.end();
     sample("Terminal", .Terminal);
-    sample("REBOL 2", .@"REBOL 2");
+    sample("REBOL", .REBOL);
     sample("Sketch", .Sketch);
 }
 

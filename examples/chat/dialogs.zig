@@ -3,7 +3,7 @@ const ui = @import("forms.zig");
 const chat = @import("chat.zig");
 
 pub fn openSettings() !void {
-    try ui.openWindow(.{ .title = "Settings", .width = 600 }, Settings{
+    try ui.openWindow(.{ .title = "Settings", .width = 700, .minimum = 700 }, Settings{
         .nick = chat.nick.peek(),
         .times = chat.show_times.peek(),
         .people = chat.show_nicks.peek(),

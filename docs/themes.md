@@ -9,7 +9,7 @@ Set `theme` in `app.zig`:
 ```zig
 const ui = @import("forms.zig");
 pub const title = "Orders";
-pub const theme = ui.themes.rebol2;
+pub const theme = ui.themes.rebol;
 var name = ui.state("Ada");
 
 pub fn view() void {
@@ -22,12 +22,12 @@ fn save() void {
 fn cancel() void {}
 ```
 
-`ui.themes` has `dark`, `terminal`, `windows95` and `rebol2`. The [theme gallery](../examples/themes/README.md) shows them all.
+`ui.themes` has `dark`, `terminal`, `bloomberg`, `windows95` and `rebol`. The [theme gallery](../examples/themes/README.md) shows them all.
 
 To try any app in a built-in theme without changing it:
 
 ```sh
-VID_THEME="REBOL 2" .build/examples/todo/app
+VID_THEME=REBOL .build/examples/todo/app
 ```
 
 ## Switch while running
@@ -132,7 +132,7 @@ Use one of `ui.fonts`, a TrueType file, or a font built into the app:
 .heading = .{ .font = .{ .data = @embedFile("Inter.ttf") }, .size = 28 },
 ```
 
-`ui.fonts` has `arial`, `arial_bold`, `comic`, `comic_bold`, `courier`, `microsoft`, `monaco` and `tahoma_bold`, which come with macOS. The default, `montserrat`, is built in and only comes in 14, 16 and 24 pixels. If a file can't be opened, Montserrat is used and a message is printed.
+`ui.fonts` has `andale_mono`, `arial`, `arial_bold`, `comic`, `comic_bold`, `courier`, `microsoft`, `monaco` and `tahoma_bold`, which come with macOS. The default, `montserrat`, is built in and only comes in 14, 16 and 24 pixels. If a file can't be opened, Montserrat is used and a message is printed.
 
 ## Add your own styles
 

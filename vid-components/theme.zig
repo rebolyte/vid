@@ -85,6 +85,7 @@ pub const Font = struct { file: ?[:0]const u8 = null, data: ?[]const u8 = null }
 const mac = "/System/Library/Fonts/";
 pub const fonts = struct {
     pub const montserrat = Font{}; // Built in, at 14, 16 and 24 pixels.
+    pub const andale_mono = Font{ .file = mac ++ "Supplemental/Andale Mono.ttf" };
     pub const arial = Font{ .file = mac ++ "Supplemental/Arial.ttf" };
     pub const arial_bold = Font{ .file = mac ++ "Supplemental/Arial Bold.ttf" };
     pub const courier = Font{ .file = mac ++ "Supplemental/Courier New.ttf" };

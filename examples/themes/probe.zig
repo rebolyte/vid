@@ -7,7 +7,7 @@ pub fn run() !void {
     // Switching keeps typed text, choices and focus.
     ui.typeText(" King");
     try ui.press("Garden");
-    inline for (.{ "Dark", "Terminal", "Windows 95", "REBOL 2", "Sketch", "Default" }) |name| {
+    inline for (.{ "Dark", "Terminal", "Bloomberg", "Windows 95", "REBOL", "Sketch", "Default" }) |name| {
         try ui.press(name);
         try ui.expect("Ada Lovelace King");
         try window.snapshot("VID_SNAPSHOT_" ++ name);
@@ -32,7 +32,7 @@ pub fn run() !void {
     // keeps its own theme.
     try same(try ui.colorOf("Own style"), 0x20232b);
     const part = try ui.colorOf("Press me");
-    try ui.press("REBOL 2");
+    try ui.press("REBOL");
     try same(try ui.colorOf("Own style"), 0x8e806e);
     try same(try ui.colorOf("Press me"), part);
 

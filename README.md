@@ -44,11 +44,11 @@ Build one with `./examples/build.sh <name>` and launch `.build/examples/<name>/a
 | [Stopwatch](examples/stopwatch/README.md) | Time something to a tenth of a second. | None | `stopwatch` |
 | [Coffee shop database](examples/database/README.md) | Browse three tables in tabs, built from nested components. | SQLite | `database` |
 | [Local Chat](examples/chat/README.md) | Talk between copies of the app, with channels, menus and a settings window. | ZeroMQ | `chat` |
-| [Theme gallery](examples/themes/README.md) | Switch every element between six looks, including one drawn by hand. | macOS fonts | `themes` |
+| [Theme gallery](examples/themes/README.md) | Switch every element between seven looks, including one drawn by hand. | macOS fonts | `themes` |
 
 The [database viewer](examples/database/README.md) shows [rows, columns and grids](docs/layout.md) and [components](docs/components.md) working together. LVGL's flex and grid layouts do the positioning.
 
-The [theme gallery](examples/themes/README.md) shows the same window as the default look, dark mode, a terminal, Windows 95, REBOL 2 and a pencil sketch. See [how to write a theme](docs/themes.md).
+The [theme gallery](examples/themes/README.md) shows the same window as the default look, dark mode, a terminal, a Bloomberg Terminal, Windows 95, REBOL and a pencil sketch. See [how to write a theme](docs/themes.md).
 
 The todo app uses a [reactive collection](vid-components/collection.zig) for its task list, filtering, paging and saving. See [how to use one](docs/collections.md).
 

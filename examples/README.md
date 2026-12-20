@@ -20,7 +20,7 @@ Fifteen small native apps built with [VID forms](../vid-components/forms.zig). E
 | [Stopwatch](stopwatch/README.md) | Time something to a tenth of a second. | None | `stopwatch` |
 | [Coffee shop database](database/README.md) | Browse three tables in tabs, built from nested components. | SQLite | `database` |
 | [Local Chat](chat/README.md) | Talk between copies of the app, with channels, menus and a settings window. | ZeroMQ | `chat` |
-| [Theme gallery](themes/README.md) | Switch every element between six looks, including one drawn by hand. | macOS fonts | `themes` |
+| [Theme gallery](themes/README.md) | Switch every element between seven looks, including one drawn by hand. | macOS fonts | `themes` |
 
 ## Build and run
 
@@ -32,7 +32,7 @@ You need Apple Silicon macOS, Xcode Command Line Tools, Python 3 for the HTTP te
 .build/examples/colors/app
 ```
 
-Tests use hidden windows and temporary data directories. Set `VID_EXAMPLE_DIR` to keep an app's data somewhere else. Press Command-Q to quit. To see an app in another [theme](../docs/themes.md), set `VID_THEME` to `Dark`, `Terminal`, `Windows 95` or `REBOL 2`. Local Chat and the gallery have their own theme setting instead.
+Tests use hidden windows and temporary data directories. Set `VID_EXAMPLE_DIR` to keep an app's data somewhere else. Press Command-Q to quit. To see an app in another [theme](../docs/themes.md), set `VID_THEME` to `Dark`, `Terminal`, `Bloomberg`, `Windows 95` or `REBOL`. Local Chat and the gallery have their own theme setting instead.
 
 ## Write your own
 
