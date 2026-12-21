@@ -1,3 +1,90 @@
+# VID
+
+**Small, native applications for people and their agents.**
+
+VID is a Zig toolkit for building lightweight desktop applications that are easy to create, share, update and collaborate through.
+
+Inspired by REBOL's Visual Interface Dialect, VID explores what application development looks like when writing custom software becomes almost free.
+
+> **Today** you can try [16 examples](examples/README.md) on Apple Silicon macOS, from a reactive color mixer to a local chat app. The sections below describe the project’s goals. See [VID experiments](#vid-experiments) for what runs now.
+
+## Why VID?
+
+The browser made software extraordinarily easy to distribute. Native applications have capabilities that remain difficult to reproduce in a browser. VID aims to bring these advantages together.
+
+| What browsers do well | What browsers restrict |
+| --- | --- |
+| • Instant distribution through links<br>• Automatic updates<br>• Real-time collaboration<br>• Rich, interactive interfaces<br>• Sandboxed execution | • Unrestricted filesystem access<br>• Arbitrary network protocols<br>• Launching and supervising processes<br>• Persistent background operation<br>• Deep operating system integration |
+| **What VID brings to native software** | **What VID enables beyond the browser** |
+| • Simple publishing and automatic updates<br>• Shared rooms and peer-to-peer collaboration<br>• Reactive, declarative interfaces<br>• Automatic session restoration<br>• Compact, standalone executables | • Live views of local files and databases<br>• Direct interaction with devices and processes<br>• Persistent utilities and system notifications<br>• Shared state between humans and agents<br>• Collaborative applications without provisioning a server |
+
+- **Cross-platform collaboration.** Build from a single codebase and distribute native applications for macOS and Windows. Everyone can join the same live sessions, share data and work together regardless of operating system.
+
+## Built for agents
+
+VID applications are ordinary Zig programs with a concise UI API, reactive signals, reusable components and a batteries-included standard library.
+
+Agents can generate applications, inspect running interfaces, invoke named actions, test behavior and rebuild applications without losing the user's working context.
+
+The planned CLI workflow looks like this.
+
+```sh
+vid new dashboard
+vid dev
+vid publish
+```
+
+## What would you build?
+
+- A custom visualization of an Excel workbook that updates whenever the file changes.
+- A collaborative whiteboard anyone on your team can join with a room ID.
+- A lightweight alternative to Airtable using locally replicated SQLite databases.
+- An RTS-style command center for managing autonomous agents.
+
+## A shared workspace for humans and agents
+
+VID lets you and your agents build persistent controls, visualizations and communication channels that live outside a conversation.
+
+- **Control.** Adjust parameters, assign tasks, pause execution and approve decisions through purpose-built interfaces.
+- **Visibility.** Watch progress, inspect intermediate results and monitor multiple agents in real time.
+- **Shared context.** Agents can understand what you've selected, observe application state and respond to your interactions.
+- **Communication.** Receive notifications, answer questions and route requests between people and agents.
+- **Local intelligence.** Connect directly to on-device models, inference engines and local agent processes.
+- **In-app inference.** Call local or remote LLMs directly from the application without a separate chat window.
+- **Continuous adaptation.** Ask an agent to modify the interface itself as your workflow evolves.
+
+### First-class MCP integration
+
+VID applications can act as both MCP servers and clients.
+
+- **Expose capabilities to agents.** Make application data, selections and named actions available to authorized agents through MCP.
+- **Build interfaces for existing tools.** Consume MCP servers to create custom native dashboards, controls and workflows over existing services.
+
+Humans and agents can operate on the same underlying data and invoke the same application logic through their respective interfaces.
+
+Build the knobs, levers and instruments you need to work alongside your agents. Keep them running long after the conversation ends.
+
+## Non-goals
+
+VID deliberately leaves some of the advantages of browsers and hosted SaaS outside its scope.
+
+- **Sandboxed execution.** VID applications are trusted native executables with ordinary operating system permissions.
+- **Centralized administration.** No built-in enterprise identity management, organizational hierarchies or provisioning.
+- **Fine-grained access control.** No universal system of roles, ACLs or server-enforced restrictions on shared data.
+- **Centralized data ownership.** Participants may retain independent local copies of shared information.
+- **A universal runtime.** Applications compile to standalone binaries without requiring a VID installation.
+- **A mandatory cloud platform.** Hosting, synchronization and distribution services are optional.
+
+VID is designed for individuals and small groups operating within a network of trust.
+
+## Philosophy
+
+VID targets trusted native software shared among individuals and small teams. It assumes you trust the applications you run.
+
+The goal is simple. **Make software tailored to your particular needs as easy to create, distribute and maintain as possible.**
+
+---
+
 # VID experiments
 
 These prototypes explore small native applications with a high-level UI API. The current library is VID. Read the [guide](docs/README.md), then try the [16 example apps](examples/README.md), including the latest [todo view](examples/todo/app.zig). See the [signal grid](vid-grid/app.zig) for update performance or the [shared counter view](vid-counter/app.zig) to compare two renderers with identical application code.
