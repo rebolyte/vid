@@ -12,9 +12,9 @@ The web made sharing software as easy as sending a link. How close can we get wi
 
 | What browsers do well | What browsers restrict |
 | --- | --- |
-| • Share an app by URL<br>• Deliver updates centrally<br>• Bring people into a live session | • Unrestricted filesystem access<br>• Launching local processes<br>• Direct access to devices and network protocols |
+| • Instant distribution through links<br>• Automatic updates<br>• Real-time collaboration<br>• Rich, interactive interfaces<br>• Sandboxed execution | • Unrestricted filesystem access<br>• Arbitrary network protocols<br>• Launching and supervising processes<br>• Persistent background operation<br>• Deep operating system integration |
 | **What VID aims to make easy** | **What native access enables** |
-| • Publish signed updates from a hosted or self-hosted feed<br>• Join a room by link or ID<br>• Restore a session after an update | • Watch a workbook and refresh a custom visualization<br>• Supervise background jobs<br>• Run models on your own hardware |
+| • Simple publishing and automatic updates<br>• Shared rooms and peer-to-peer collaboration<br>• Reactive, declarative interfaces<br>• Automatic session restoration<br>• Compact, standalone executables | • Live views of local files and databases<br>• Direct interaction with devices and processes<br>• Persistent utilities and system notifications<br>• Shared state between humans and agents<br>• Collaborative applications without provisioning a server |
 
 - **Cross-platform collaboration.** Build native macOS and Windows apps from one codebase. Join the same whiteboard or share a project database across both platforms without administering a dedicated server.
 
