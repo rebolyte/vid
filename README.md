@@ -1,3 +1,47 @@
+# VID
+
+**Small native applications for people and their agents.**
+
+Inspired by REBOL’s Visual Interface Dialect, VID is a Zig toolkit for building desktop utilities tailored to the way you work.
+
+**Today** you can try [16 examples](examples/README.md) on Apple Silicon macOS, from a reactive color mixer to a local chat app. The sections below describe the project’s goals. See [VID experiments](#vid-experiments) for what runs now.
+
+## Why VID?
+
+The web made sharing software as easy as sending a link. How close can we get with a native app that works directly with your files, devices and local models?
+
+| What browsers do well | What browsers restrict |
+| --- | --- |
+| • Share an app by URL<br>• Deliver updates centrally<br>• Bring people into a live session | • Unrestricted filesystem access<br>• Launching local processes<br>• Direct access to devices and network protocols |
+| **What VID aims to make easy** | **What native access enables** |
+| • Publish signed updates from a hosted or self-hosted feed<br>• Join a room by link or ID<br>• Restore a session after an update | • Watch a workbook and refresh a custom visualization<br>• Supervise background jobs<br>• Run models on your own hardware |
+
+- **Cross-platform collaboration.** Build native macOS and Windows apps from one codebase. Join the same whiteboard or share a project database across both platforms without administering a dedicated server.
+
+## A shared workspace for humans and agents
+
+Build controls and communication channels that keep working after the conversation ends.
+
+- **Direct the work.** Select agents on a map, adjust their priorities and pause jobs.
+- **Stay in touch.** Let a designer’s agent send an engineering question to your desktop and receive your answer in its workflow.
+- **Run models in the app.** Call local or remote LLMs directly, without a separate chat window.
+- **Adapt the interface.** Ask an agent to change a view, then resume with the same selection and filters.
+
+### Two-way MCP integration
+
+- **As a server**, expose selected data, current selections and named actions to authorized agents through the Model Context Protocol (MCP).
+- **As a client**, turn tools and resources from existing MCP servers into native controls and dashboards.
+
+## Non-goals
+
+VID is for trusted software shared within a trusted group.
+
+- **Browser-style sandboxing.** Native applications run with ordinary OS permissions.
+- **Centralized SaaS administration.** Teams manage identity, roles and fine-grained access control lists (ACLs) separately. Participants may retain local copies of shared data.
+- **A required runtime or cloud service.** Standalone applications should run independently.
+
+---
+
 # VID experiments
 
 These prototypes explore small native applications with a high-level UI API. The current library is VID. Read the [guide](docs/README.md), then try the [16 example apps](examples/README.md), including the latest [todo view](examples/todo/app.zig). See the [signal grid](vid-grid/app.zig) for update performance or the [shared counter view](vid-counter/app.zig) to compare two renderers with identical application code.
